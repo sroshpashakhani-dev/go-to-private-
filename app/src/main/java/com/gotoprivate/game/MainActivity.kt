@@ -139,7 +139,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
         text(c,"WOOD $wood  STONE $stone  METAL $metal",26f,96f,16f)
         text(c,"WALL $walls  FIRE $campfires  BENCH $workbench",26f,120f,14f)
         text(c,"FOOD $food  WATER $water  AMMO $ammo  KILLS $kills",26f,145f,14f)
-        text(c,"DAY \${if(dayPhase<1f)"DAY" else "NIGHT"}",w-105f,52f,14f)
+        text(c,"DAY ${if(dayPhase<1f)"DAY" else "NIGHT"}",w-105f,52f,14f)
         text(c,if(host)"HOST • ${peers.size}/3" else if(client!=null)"CONNECTED" else "SOLO",w-155f,32f,15f)
         p.color=0x88202A32.toInt();c.drawCircle(100f,h-92f,66f,p);p.color=Color.WHITE;c.drawCircle(100f+moveX*34f,h-92f+moveY*34f,20f,p)
         button(c,"GATHER",w-170f,h-264f,150f,44f);button(c,"ATTACK",w-170f,h-214f,150f,44f);button(c,"CRAFT",w-170f,h-164f,150f,44f);button(c,"BUILD",w-170f,h-114f,150f,44f);button(c,"INVENTORY",w-170f,h-64f,150f,42f)
