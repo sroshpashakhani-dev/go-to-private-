@@ -4,19 +4,19 @@ namespace GoToPrivate.Player
 {
     public sealed class PlayerCamera : MonoBehaviour
     {
-        [SerializeField] private Vector3 offset = new Vector3(0, 2.8f, -4.5f);
-        [SerializeField] private float sensitivity = 2f;
-        private float yaw;
-        private float pitch = 12f;
+        [SerializeField] private float sensitivity = 2.2f;
+        [SerializeField] private float minimumPitch = -80f;
+        [SerializeField] private float maximumPitch = 80f;
+        private float pitch;
 
         private void LateUpdate()
         {
-            yaw += Input.GetAxis("Mouse X") * sensitivity;
-            pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * sensitivity, -15f, 65f);
-            transform.rotation = Quaternion.Euler(pitch, yaw, 0);
-            transform.position = transform.parent != null
-                ? transform.parent.position + Quaternion.Euler(0, yaw, 0) * offset
-                : transform.position;
+            float yawInput = Input.GetAxis("Mouse X") * sensitivity;
+            float pitchInput = Input.GetAxis("Mouse Y") * sensitivity;
+            if (transform.parent != null)
+                transform.parent.Rotate(Vector3.up, yawInput, Space.World);
+            pitch = Mathf.Clamp(pitch - pitchInput, minimumPitch, maximumPitch);
+            transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
     }
 }
