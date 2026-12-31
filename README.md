@@ -1,20 +1,16 @@
 # Island Survival
 
-An original Godot 4 mobile-first first-person island-survival prototype.
+Native Android survival-game prototype built with Java and Gradle. The Android APK is produced by GitHub Actions without Godot.
 
-## Current prototype
-- Procedural starter island with ocean, grass, trees and resource nodes
-- First-person movement and look
-- Touch movement controls
-- Health, hunger and thirst meters
-- Gathering wood, stone and fiber
-- Basic shelter foundation crafting
+## Current native prototype
+- Landscape island scene with ocean, shoreline, trees and resource nodes
+- Touch movement and swipe-look controls
+- Health, food and water HUD
+- Resource gathering and basic shelter construction counters
+- 5,000 procedural cosmetic color variants and ICE / NATURE / FIRE palettes
+- Toggleable car visual and local save data
 
-## Build an Android APK
-1. Open the repository's **Actions** tab.
-2. Choose **Build Android APK**.
-3. Press **Run workflow** and select branch `android-apk-build`.
-4. After the run succeeds, open it and download the `IslandSurvival-Android-APK` artifact.
+## Build
+Open the repository Actions tab and run **Build Native Android APK**. Download the `IslandSurvival-Android-APK` artifact after a successful run.
 
-## Not implemented yet
-LAN multiplayer, vehicles, enemies, complete weapon handling, save/load, production-grade art and device optimization. This is an early prototype, not a finished game.
+This is an early native prototype. It does not yet include online/LAN multiplayer, server saves, full 3D physics, complete vehicle driving, or a finished art/weapon system.
