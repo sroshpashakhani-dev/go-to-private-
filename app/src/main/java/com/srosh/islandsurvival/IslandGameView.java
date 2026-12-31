@@ -38,5 +38,34 @@ public class IslandGameView extends View {
         text(c,"SWIPE TO LOOK  •  MOVE / GATHER / BUILD",w*.35f,h-20,16,0xffeaffff);postInvalidateDelayed(50);
     }
     private void persist(){save.edit().putInt("skin",skin).putInt("type",type).putInt("theme",theme).putInt("wood",wood).putInt("stone",stone).putInt("fiber",fiber).apply();}
-    @Override public boolean onTouchEvent(MotionEvent e){float x=e.getX(),y=e.getY(),w=getWidth(),h=getHeight();if(e.getAction()==MotionEvent.ACTION_DOWN){downX=x;downY=y;moving=x<130&&y>h-110;return true;}if(e.getAction()==MotionEvent.ACTION_MOVE){if(downY<h-110)yaw+=(x-downX)*.006f;downX=x;downY=y;return true;}if(e.getAction()==MotionEvent.ACTION_UP){moving=false;if(y>h-110){if(x>w-120){wood+=3;stone+=2;fiber++;}else if(x>w-225){if(wood>=6&&stone>=2){wood-=6;stone-=2;built=true;}}else if(x>w-335){skin=(skin+1)%5000;type=(type+1)%3;}else if(x>w-445){theme=(theme+1)%3;}else if(x>w-555){car=!car;}else if(x>w-665){persist();}else{moving=true;postInvalidateDelayed(500);}}persist();invalidate();return true;}return true;}return true;}
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        float x = e.getX(), y = e.getY(), w = getWidth(), h = getHeight();
+        if (e.getAction() == MotionEvent.ACTION_DOWN) {
+            downX = x; downY = y;
+            moving = x < 130 && y > h - 110;
+            return true;
+        }
+        if (e.getAction() == MotionEvent.ACTION_MOVE) {
+            if (downY < h - 110) yaw += (x - downX) * .006f;
+            downX = x; downY = y;
+            return true;
+        }
+        if (e.getAction() == MotionEvent.ACTION_UP) {
+            moving = false;
+            if (y > h - 110) {
+                if (x > w - 120) { wood += 3; stone += 2; fiber++; }
+                else if (x > w - 225) {
+                    if (wood >= 6 && stone >= 2) { wood -= 6; stone -= 2; built = true; }
+                } else if (x > w - 335) { skin = (skin + 1) % 5000; type = (type + 1) % 3; }
+                else if (x > w - 445) { theme = (theme + 1) % 3; }
+                else if (x > w - 555) { car = !car; }
+                else if (x > w - 665) { persist(); }
+                else { moving = true; }
+            }
+            persist();
+            invalidate();
+            return true;
+        }
+        return true;
+    }
 }
