@@ -69,7 +69,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
     private var walls=0; private var campfires=0; private var workbench=0
     private var food=2; private var water=2; private var ammo=12; private var kills=0
     private var enemyX=9f; private var enemyZ=18f; private var enemyHp=3
-    private var dayPhase=0f; private var showInventory=false; private var lastEnemyHit=0L
+    private var dayPhase=0f; private var showInventory=false; private var lastEnemyHit=0L; private var jumpUntil=0L
     private var skin=0; private var moveX=0f; private var moveY=0f
     private var lastTick=System.currentTimeMillis()
     private var host=false
@@ -121,7 +121,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
             button(c,"BACK",20f,h-80f,130f,55f);return
         }
         // first-person forest scene
-        val horizon=h*.43f;c.drawColor(Color.rgb(117,166,190))
+        val jumpOffset=if(System.currentTimeMillis()<jumpUntil) -h*.07f else 0f;val horizon=h*.43f+jumpOffset;c.drawColor(Color.rgb(117,166,190))
         p.color=Color.rgb(190,205,185);c.drawCircle(w*.18f,h*.15f,h*.08f,p)
         fill(c,Color.rgb(55,91,62),floatArrayOf(0f,horizon,w,horizon,w,h,0f,h))
         fill(c,Color.rgb(87,103,63),floatArrayOf(w*.44f,horizon,w*.56f,horizon,w,h,0f,h))
@@ -132,7 +132,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
         for((side,depth,_) in visible){val sc=1f/depth;val sx=w*.5f+side*h*.82f*sc;val by=horizon+h*.72f*sc;val th=h*1.8f*sc;val cr=h*2.4f*sc;if(sx !in -80f..(w+80f))continue;p.color=Color.rgb(79,52,31);c.drawRect(sx-th*.09f,by-th*.48f,sx+th*.09f,by,p);p.color=Color.rgb(22,75,35);c.drawCircle(sx,by-th*.55f,cr*.38f,p);p.color=Color.rgb(31,91,42);c.drawCircle(sx-cr*.16f,by-th*.68f,cr*.27f,p)}
         fill(c,if(skin==3)Color.rgb(205,216,225) else Color.rgb(165,119,86),floatArrayOf(w*.73f,h,w*.78f,h*.82f,w*.84f,h*.79f,w*.88f,h))
         fill(c,Color.rgb(91,65,43),floatArrayOf(w*.80f,h*.88f,w*.83f,h*.62f,w*.86f,h*.61f,w*.85f,h*.9f))
-        p.color=Color.WHITE;p.strokeWidth=2.5f;c.drawLine(w*.5f-12,h*.5f,w*.5f+12,h*.5f,p);c.drawLine(w*.5f,h*.5f-12,w*.5f,h*.5f+12,p)
+        if(dayPhase>1f){p.color=0x66020A20.toInt();c.drawRect(0f,0f,w,h,p)}\n        p.color=Color.WHITE;p.strokeWidth=2.5f;c.drawLine(w*.5f-12,h*.5f,w*.5f+12,h*.5f,p);c.drawLine(w*.5f,h*.5f-12,w*.5f,h*.5f+12,p)
         rect(c,12f,12f,405f,118f,0xCC101820.toInt())
         text(c,"GO TO PRIVATE  •  ${skins[skin]}",26f,42f,20f)
         text(c,"HP $health   FOOD $hunger   WATER $thirst",26f,70f,16f)
@@ -142,7 +142,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
         val period=if(dayPhase<1f) "DAY" else "NIGHT";text(c,period,w-105f,52f,14f)
         text(c,if(host)"HOST • ${peers.size}/3" else if(client!=null)"CONNECTED" else "SOLO",w-155f,32f,15f)
         p.color=0x88202A32.toInt();c.drawCircle(100f,h-92f,66f,p);p.color=Color.WHITE;c.drawCircle(100f+moveX*34f,h-92f+moveY*34f,20f,p)
-        button(c,"GATHER",w-170f,h-264f,150f,44f);button(c,"ATTACK",w-170f,h-214f,150f,44f);button(c,"CRAFT",w-170f,h-164f,150f,44f);button(c,"BUILD",w-170f,h-114f,150f,44f);button(c,"INVENTORY",w-170f,h-64f,150f,42f)
+        button(c,"GATHER",w-170f,h-264f,150f,44f);button(c,"ATTACK",w-170f,h-214f,150f,44f);button(c,"CRAFT",w-170f,h-164f,150f,44f);button(c,"BUILD",w-170f,h-114f,150f,44f);button(c,"INVENTORY",w-170f,h-64f,150f,42f);button(c,"JUMP",w*.48f,h-64f,125f,42f)
         val ex=enemyX-px;val ez=enemyZ-pz;val ef=ex*sin(yaw)+ez*cos(yaw);val es=ex*cos(yaw)-ez*sin(yaw)
         if(ef>2f&&ef<30f){val scale=1f/ef;val sx=w*.5f+es*h*.82f*scale;val sy=horizon+h*.72f*scale;p.color=Color.rgb(95,42,34);c.drawCircle(sx,sy-h*1.0f*scale,h*.12f*scale,p);c.drawRect(sx-h*.07f*scale,sy-h*.9f*scale,sx+h*.07f*scale,sy,p)}
         if(remoteVisible){val dx=remoteX-px;val dz=remoteZ-pz;val rf=dx*sin(yaw)+dz*cos(yaw);val rs=dx*cos(yaw)-dz*sin(yaw);if(rf>1f&&rf<45f){val sc=1f/rf;val rx=w*.5f+rs*h*.82f*sc;val ry=horizon+h*.72f*sc;p.color=Color.CYAN;c.drawCircle(rx,ry-h*.72f*sc,h*.09f*sc,p);text(c,"ALLY",rx-18f,ry-h*.9f*sc,12f,Color.CYAN)}}
@@ -154,7 +154,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
         if(e.actionMasked==MotionEvent.ACTION_UP){
             if(screen==Screen.MENU){when{e.y>h*.36f&&e.y<h*.49f->screen=Screen.GAME;e.y>h*.49f&&e.y<h*.63f->{AlertDialog.Builder(context).setTitle("Multiplayer LAN").setItems(arrayOf("Create Hotspot Host","Join Host by IP")){_,which->netAction(if(which==0)"host" else "join")}.show()};e.y>h*.63f&&e.y<h*.78f->screen=Screen.SKINS}}
             else if(screen==Screen.SKINS){if(e.y>h-95f)screen=Screen.MENU else {val i=((e.y-h*.28f)/75f).toInt();if(i in skins.indices)skin=i}}
-            else if(showInventory && e.x>w*.25f && e.x<w*.75f){when{e.y>h*.35f&&e.y<h*.46f->{if(food>0){food--;hunger=(hunger+30).coerceAtMost(100);health=(health+5).coerceAtMost(100)}};e.y>=h*.46f&&e.y<h*.57f->{if(water>0){water--;thirst=(thirst+35).coerceAtMost(100)}}}}
+            else if(e.x>w*.48f && e.x<w*.48f+140f && e.y>h-75f){jumpUntil=System.currentTimeMillis()+450L}\n            else if(showInventory && e.x>w*.25f && e.x<w*.75f){when{e.y>h*.35f&&e.y<h*.46f->{if(food>0){food--;hunger=(hunger+30).coerceAtMost(100);health=(health+5).coerceAtMost(100)}};e.y>=h*.46f&&e.y<h*.57f->{if(water>0){water--;thirst=(thirst+35).coerceAtMost(100)}}}}
             else if(e.x>w-185f){when{
                 e.y>h-66f->{showInventory=!showInventory}
                 e.y>h-116f->{if(wood>=10&&stone>=5){wood-=10;stone-=5;walls++}else Toast.makeText(context,"برای دیوار ۱۰ چوب و ۵ سنگ لازم است",Toast.LENGTH_SHORT).show()}
