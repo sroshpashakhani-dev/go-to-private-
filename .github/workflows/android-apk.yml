@@ -65,6 +65,13 @@ jobs:
           verbose: true
           export_debug: true
 
+      - name: Align and sign APK
+        run: |
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0"
+          "$BUILD_TOOLS/zipalign" -p -f 4 build/IslandSurvival.apk build/IslandSurvival-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks "$GITHUB_WORKSPACE/debug.keystore" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out build/IslandSurvival-signed.apk build/IslandSurvival-aligned.apk
+          mv build/IslandSurvival-signed.apk build/IslandSurvival.apk
+
       - name: Verify APK exists
         run: test -s build/IslandSurvival.apk
 
