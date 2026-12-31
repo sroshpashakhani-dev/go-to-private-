@@ -8,21 +8,20 @@ on:
 jobs:
   export-android:
     runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.3.0
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Prepare output
-        run: mkdir -p build
-      - name: Validate project
-        run: godot --headless --path . --editor --quit
       - name: Export Android APK
-        run: godot --headless --path . --export-debug "Android" build/IslandSurvival.apk
+        uses: firebelley/godot-export@v6
+        with:
+          godot_version: 4.3.0
+          export_presets: Android
+          project_path: .
+          relative_output_path: build
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: IslandSurvival-Android-APK
-          path: build/IslandSurvival.apk
+          path: build/**/*.apk
           if-no-files-found: error
           retention-days: 14
