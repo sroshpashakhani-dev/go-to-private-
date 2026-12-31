@@ -69,7 +69,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
     private var walls=0; private var campfires=0; private var workbench=0
     private var food=2; private var water=2; private var ammo=12; private var kills=0
     private var enemyX=9f; private var enemyZ=18f; private var enemyHp=3
-    private var dayPhase=0f; private var showInventory=false
+    private var dayPhase=0f; private var showInventory=false; private var lastEnemyHit=0L
     private var skin=0; private var moveX=0f; private var moveY=0f
     private var lastTick=System.currentTimeMillis()
     private var host=false
@@ -153,6 +153,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
         if(e.actionMasked==MotionEvent.ACTION_UP){
             if(screen==Screen.MENU){when{e.y>h*.36f&&e.y<h*.49f->screen=Screen.GAME;e.y>h*.49f&&e.y<h*.63f->{AlertDialog.Builder(context).setTitle("Multiplayer LAN").setItems(arrayOf("Create Hotspot Host","Join Host by IP")){_,which->netAction(if(which==0)"host" else "join")}.show()};e.y>h*.63f&&e.y<h*.78f->screen=Screen.SKINS}}
             else if(screen==Screen.SKINS){if(e.y>h-95f)screen=Screen.MENU else {val i=((e.y-h*.28f)/75f).toInt();if(i in skins.indices)skin=i}}
+            else if(showInventory && e.x>w*.25f && e.x<w*.75f){when{e.y>h*.35f&&e.y<h*.46f->{if(food>0){food--;hunger=(hunger+30).coerceAtMost(100);health=(health+5).coerceAtMost(100)}};e.y>=h*.46f&&e.y<h*.57f->{if(water>0){water--;thirst=(thirst+35).coerceAtMost(100)}}}}
             else if(e.x>w-185f){when{
                 e.y>h-66f->{showInventory=!showInventory}
                 e.y>h-116f->{if(wood>=10&&stone>=5){wood-=10;stone-=5;walls++}else Toast.makeText(context,"برای دیوار ۱۰ چوب و ۵ سنگ لازم است",Toast.LENGTH_SHORT).show()}
@@ -168,5 +169,5 @@ private class SurvivalGameView(context: android.content.Context, private val net
         }
         return true
     }
-    override fun onAttachedToWindow(){super.onAttachedToWindow();post(object:Runnable{override fun run(){val now=System.currentTimeMillis();if(now-lastTick>20000L){hunger=(hunger-1).coerceAtLeast(0);thirst=(thirst-2).coerceAtLeast(0);if(hunger==0||thirst==0)health=(health-1).coerceAtLeast(0);lastTick=now;saveGame()};dayPhase=(dayPhase+.001f)%2f;val speed=.12f;px+=(moveX*cos(yaw)+moveY*sin(yaw))*speed;pz+=(-moveX*sin(yaw)+moveY*cos(yaw))*speed;invalidate();postDelayed(this,33L)}})}
+    override fun onAttachedToWindow(){super.onAttachedToWindow();post(object:Runnable{override fun run(){val now=System.currentTimeMillis();if(now-lastTick>20000L){hunger=(hunger-1).coerceAtLeast(0);thirst=(thirst-2).coerceAtLeast(0);if(hunger==0||thirst==0)health=(health-1).coerceAtLeast(0);lastTick=now;saveGame()};val dist=hypot(enemyX-px,enemyZ-pz);if(dist<3.5f&&now-lastEnemyHit>2500L){health=(health-8).coerceAtLeast(0);lastEnemyHit=now};dayPhase=(dayPhase+.001f)%2f;val speed=.12f;px+=(moveX*cos(yaw)+moveY*sin(yaw))*speed;pz+=(-moveX*sin(yaw)+moveY*cos(yaw))*speed;invalidate();postDelayed(this,33L)}})}
 }
