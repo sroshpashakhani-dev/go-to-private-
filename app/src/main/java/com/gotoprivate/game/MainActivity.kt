@@ -139,11 +139,16 @@ private class SurvivalGameView(context: android.content.Context, private val net
         for((side,depth,_) in visible){val sc=1f/depth;val sx=w*.5f+side*h*.82f*sc;val by=horizon+h*.72f*sc;val th=h*1.8f*sc;val cr=h*2.4f*sc;if(sx !in -80f..(w+80f))continue;p.color=Color.rgb(79,52,31);c.drawRect(sx-th*.09f,by-th*.48f,sx+th*.09f,by,p);p.color=Color.rgb(22,75,35);c.drawCircle(sx,by-th*.55f,cr*.38f,p);p.color=Color.rgb(31,91,42);c.drawCircle(sx-cr*.16f,by-th*.68f,cr*.27f,p)}
         fill(c,if(skin==3)Color.rgb(205,216,225) else Color.rgb(165,119,86),floatArrayOf(w*.73f,h,w*.78f,h*.82f,w*.84f,h*.79f,w*.88f,h))
         fill(c,Color.rgb(91,65,43),floatArrayOf(w*.80f,h*.88f,w*.83f,h*.62f,w*.86f,h*.61f,w*.85f,h*.9f))
+        // visible pieces of the player's base
+        for(i in 0 until walls.coerceAtMost(5)){val bx=w*.60f+i*24f;p.color=Color.rgb(112,91,69);c.drawRect(bx,h*.82f,bx+22f,h*.9f,p);p.color=Color.rgb(145,125,96);c.drawRect(bx,h*.82f,bx+22f,h*.835f,p)}
+        if(campfires>0){p.color=Color.rgb(255,119,32);c.drawCircle(w*.69f,h*.83f,10f,p);p.color=Color.rgb(255,205,70);c.drawCircle(w*.69f,h*.83f,5f,p)}
+        if(workbench>0){p.color=Color.rgb(94,60,37);c.drawRect(w*.72f,h*.84f,w*.81f,h*.87f,p);c.drawRect(w*.735f,h*.87f,w*.745f,h*.92f,p);c.drawRect(w*.79f,h*.87f,w*.80f,h*.92f,p)}
         if(dayPhase>1f){p.color=0x66020A20.toInt();c.drawRect(0f,0f,w,h,p)}
         p.color=Color.WHITE;p.strokeWidth=2.5f;c.drawLine(w*.5f-12,h*.5f,w*.5f+12,h*.5f,p);c.drawLine(w*.5f,h*.5f-12,w*.5f,h*.5f+12,p)
         rect(c,12f,12f,405f,118f,0xCC101820.toInt())
         text(c,"GO TO PRIVATE  •  ${skins[skin]}  •  ${biomeNames[biome]}",26f,42f,18f)
         text(c,"HP $health   FOOD $hunger   WATER $thirst",26f,70f,16f)
+        rect(c,26f,76f,176f,84f,0xFF4B2424.toInt());rect(c,26f,76f,26f+150f*health/100f,84f,0xFF39C46A.toInt())
         text(c,"WOOD $wood  STONE $stone  METAL $metal",26f,96f,16f)
         text(c,"WALL $walls  FIRE $campfires  BENCH T$workbench",26f,120f,14f)
         text(c,"FOOD $food  WATER $water  AMMO $ammo  KILLS $kills",26f,145f,14f)
