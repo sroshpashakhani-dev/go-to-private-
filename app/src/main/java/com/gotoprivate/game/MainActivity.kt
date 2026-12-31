@@ -139,13 +139,14 @@ private class SurvivalGameView(context: android.content.Context, private val net
         text(c,"WOOD $wood  STONE $stone  METAL $metal",26f,96f,16f)
         text(c,"WALL $walls  FIRE $campfires  BENCH $workbench",26f,120f,14f)
         text(c,"FOOD $food  WATER $water  AMMO $ammo  KILLS $kills",26f,145f,14f)
-        text(c,"DAY ${if(dayPhase<1f)"DAY" else "NIGHT"}",w-105f,52f,14f)
+        val period=if(dayPhase<1f) "DAY" else "NIGHT";text(c,period,w-105f,52f,14f)
         text(c,if(host)"HOST • ${peers.size}/3" else if(client!=null)"CONNECTED" else "SOLO",w-155f,32f,15f)
         p.color=0x88202A32.toInt();c.drawCircle(100f,h-92f,66f,p);p.color=Color.WHITE;c.drawCircle(100f+moveX*34f,h-92f+moveY*34f,20f,p)
         button(c,"GATHER",w-170f,h-264f,150f,44f);button(c,"ATTACK",w-170f,h-214f,150f,44f);button(c,"CRAFT",w-170f,h-164f,150f,44f);button(c,"BUILD",w-170f,h-114f,150f,44f);button(c,"INVENTORY",w-170f,h-64f,150f,42f)
         val ex=enemyX-px;val ez=enemyZ-pz;val ef=ex*sin(yaw)+ez*cos(yaw);val es=ex*cos(yaw)-ez*sin(yaw)
         if(ef>2f&&ef<30f){val scale=1f/ef;val sx=w*.5f+es*h*.82f*scale;val sy=horizon+h*.72f*scale;p.color=Color.rgb(95,42,34);c.drawCircle(sx,sy-h*1.0f*scale,h*.12f*scale,p);c.drawRect(sx-h*.07f*scale,sy-h*.9f*scale,sx+h*.07f*scale,sy,p)}
-        if(remoteVisible){val dx=remoteX-px;val dz=remoteZ-pz;val rf=dx*sin(yaw)+dz*cos(yaw);val rs=dx*cos(yaw)-dz*sin(yaw);if(rf>1f&&rf<45f){val sc=1f/rf;val rx=w*.5f+rs*h*.82f*sc;val ry=horizon+h*.72f*sc;p.color=Color.CYAN;c.drawCircle(rx,ry-h*.72f*sc,h*.09f*sc,p);text(c,"ALLY",rx-18f,ry-h*.9f*sc,12f,Color.CYAN)}}\n        if(showInventory){rect(c,w*.25f,h*.2f,w*.75f,h*.8f,0xEE101820.toInt());text(c,"BACKPACK",w*.42f,h*.29f,26f);text(c,"WOOD $wood   STONE $stone",w*.32f,h*.4f,19f);text(c,"METAL $metal   AMMO $ammo",w*.32f,h*.49f,19f);text(c,"FOOD $food   WATER $water",w*.32f,h*.58f,19f);text(c,"WALLS $walls   WORKBENCH $workbench",w*.32f,h*.67f,16f);text(c,"Tap INVENTORY to close",w*.32f,h*.74f,15f)}
+        if(remoteVisible){val dx=remoteX-px;val dz=remoteZ-pz;val rf=dx*sin(yaw)+dz*cos(yaw);val rs=dx*cos(yaw)-dz*sin(yaw);if(rf>1f&&rf<45f){val sc=1f/rf;val rx=w*.5f+rs*h*.82f*sc;val ry=horizon+h*.72f*sc;p.color=Color.CYAN;c.drawCircle(rx,ry-h*.72f*sc,h*.09f*sc,p);text(c,"ALLY",rx-18f,ry-h*.9f*sc,12f,Color.CYAN)}}
+        if(showInventory){rect(c,w*.25f,h*.2f,w*.75f,h*.8f,0xEE101820.toInt());text(c,"BACKPACK",w*.42f,h*.29f,26f);text(c,"WOOD $wood   STONE $stone",w*.32f,h*.4f,19f);text(c,"METAL $metal   AMMO $ammo",w*.32f,h*.49f,19f);text(c,"FOOD $food   WATER $water",w*.32f,h*.58f,19f);text(c,"WALLS $walls   WORKBENCH $workbench",w*.32f,h*.67f,16f);text(c,"Tap INVENTORY to close",w*.32f,h*.74f,15f)}
         text(c,"FIRST PERSON",w*.5f-65f,30f,14f)
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
