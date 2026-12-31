@@ -156,6 +156,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
         for((_,pos) in remotePlayers){val dx=pos.first-px;val dz=pos.second-pz;val rf=dx*sin(yaw)+dz*cos(yaw);val rs=dx*cos(yaw)-dz*sin(yaw);if(rf>1f&&rf<45f){val sc=1f/rf;val rx=w*.5f+rs*h*.82f*sc;val ry=horizon+h*.72f*sc;p.color=Color.CYAN;c.drawCircle(rx,ry-h*.72f*sc,h*.09f*sc,p);text(c,"ALLY",rx-18f,ry-h*.9f*sc,12f,Color.CYAN)}}
         if(showInventory){rect(c,w*.25f,h*.2f,w*.75f,h*.8f,0xEE101820.toInt());text(c,"BACKPACK",w*.42f,h*.29f,26f);text(c,"WOOD $wood   STONE $stone",w*.32f,h*.4f,19f);text(c,"METAL $metal   AMMO $ammo",w*.32f,h*.49f,19f);text(c,"FOOD $food   WATER $water",w*.32f,h*.58f,19f);text(c,"AMMO $ammo  •  Tap this row to craft",w*.32f,h*.64f,16f);text(c,"WALLS $walls   WORKBENCH $workbench",w*.32f,h*.71f,16f);text(c,"Tap INVENTORY to close",w*.32f,h*.74f,15f)}
         text(c,"FIRST PERSON",w*.5f-65f,30f,14f)
+        if(health<=0){rect(c,0f,0f,w,h,0xDD05080D.toInt());text(c,"YOU DIED",w*.5f-95f,h*.42f,38f,Color.RED);button(c,"RESPAWN",w*.5f-95f,h*.52f,190f,58f)}
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
         val w=width.toFloat();val h=height.toFloat()
@@ -163,6 +164,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
             if(screen==Screen.MENU){when{e.y>h*.36f&&e.y<h*.49f->{AlertDialog.Builder(context).setTitle("Choose your world").setItems(arrayOf("Forest","Desert","Snow Mountains","Abandoned City")){_,which->biome=which;screen=Screen.GAME;saveGame();invalidate()}.show()};e.y>h*.49f&&e.y<h*.63f->{AlertDialog.Builder(context).setTitle("Multiplayer LAN").setItems(arrayOf("Create Hotspot Host","Join Host by IP")){_,which->netAction(if(which==0)"host" else "join")}.show()};e.y>h*.63f&&e.y<h*.78f->screen=Screen.SKINS}}
             else if(screen==Screen.SKINS){if(e.y>h-95f)screen=Screen.MENU else {val i=((e.y-h*.28f)/75f).toInt();if(i in skins.indices)skin=i}}
             else if(e.x>w*.48f && e.x<w*.48f+140f && e.y>h-75f){jumpUntil=System.currentTimeMillis()+450L}
+            else if(screen==Screen.GAME && health<=0){health=100;hunger=75;thirst=75;px=0f;pz=0f;enemyX=9f;enemyZ=18f;enemyHp=3}
             else if(showInventory && e.x>w*.25f && e.x<w*.75f){when{e.y>h*.35f&&e.y<h*.46f->{if(food>0){food--;hunger=(hunger+30).coerceAtMost(100);health=(health+5).coerceAtMost(100)}};e.y>=h*.46f&&e.y<h*.57f->{if(water>0){water--;thirst=(thirst+35).coerceAtMost(100)}};e.y>=h*.57f&&e.y<h*.69f->{if(metal>=2){metal-=2;ammo+=8}else Toast.makeText(context,"Need 2 metal to craft ammo",Toast.LENGTH_SHORT).show()}}}
             else if(e.x>w-185f){when{
                 e.y>h-66f->{showInventory=!showInventory}
