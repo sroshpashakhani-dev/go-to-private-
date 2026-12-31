@@ -2,6 +2,9 @@ extends Node3D
 
 const PlayerScript = preload("res://scripts/player.gd")
 var player: CharacterBody3D
+var player_visual: MeshInstance3D
+var skin_index := 0
+const SKIN_COLORS := [Color(0.82,0.68,0.52), Color(0.18,0.48,0.82), Color(0.18,0.68,0.38), Color(0.68,0.28,0.72), Color(0.88,0.42,0.16)]
 var inventory := {"Wood": 0, "Stone": 0, "Fiber": 0}
 var status_label: Label
 var inventory_label: Label
@@ -12,6 +15,8 @@ func _ready() -> void:
     _make_world()
     _make_player()
     _make_hud()
+    _load_game()
+    _apply_skin()
     _message("ISLAND SURVIVAL  •  Gather resources and build a shelter")
 
 func _process(delta: float) -> void:
@@ -115,6 +120,13 @@ func _make_player() -> void:
     capsule.shape = cs
     capsule.position.y = 0.9
     player.add_child(capsule)
+    player_visual = MeshInstance3D.new()
+    var body_mesh := CapsuleMesh.new()
+    body_mesh.radius = 0.38
+    body_mesh.height = 1.8
+    player_visual.mesh = body_mesh
+    player_visual.position.y = 0.9
+    player.add_child(player_visual)
     var head := Node3D.new()
     head.name = "Head"
     head.position.y = 1.58
@@ -176,6 +188,26 @@ func _make_hud() -> void:
     build.size = Vector2(100,60)
     layer.add_child(build)
     build.pressed.connect(_build)
+    var skin := Button.new()
+    skin.text = "SKIN"
+    skin.anchor_left = 1
+    skin.anchor_right = 1
+    skin.anchor_top = 1
+    skin.anchor_bottom = 1
+    skin.position = Vector2(-245,-230)
+    skin.size = Vector2(100,60)
+    layer.add_child(skin)
+    skin.pressed.connect(_cycle_skin)
+    var save := Button.new()
+    save.text = "SAVE"
+    save.anchor_left = 1
+    save.anchor_right = 1
+    save.anchor_top = 1
+    save.anchor_bottom = 1
+    save.position = Vector2(-245,-155)
+    save.size = Vector2(100,60)
+    layer.add_child(save)
+    save.pressed.connect(_save_game)
 
 func _button(layer: CanvasLayer, caption: String, offset: Vector2, size: Vector2, down: Callable, up: Callable) -> void:
     var b := Button.new()
@@ -189,7 +221,7 @@ func _button(layer: CanvasLayer, caption: String, offset: Vector2, size: Vector2
     b.button_up.connect(up)
 
 func _interact() -> void:
-    var target := player.interact()
+    var target: Node = player.interact()
     if target and target.has_meta("resource_type"):
         var kind: String = target.get_meta("resource_type")
         inventory[kind] += 3 if kind == "Wood" else 2
@@ -212,3 +244,56 @@ func _build() -> void:
 func _message(value: String) -> void:
     message_label.text = value
     message_timer = 3.0
+
+func _cycle_skin() -> void:
+    skin_index = (skin_index + 1) % SKIN_COLORS.size()
+    _apply_skin()
+    _save_game()
+    _message("Free skin %d selected" % (skin_index + 1))
+
+func _apply_skin() -> void:
+    if not is_instance_valid(player_visual):
+        return
+    var material := StandardMaterial3D.new()
+    material.albedo_color = SKIN_COLORS[skin_index]
+    material.roughness = 0.82
+    player_visual.set_surface_override_material(0, material)
+
+func _save_game() -> void:
+    var data := ConfigFile.new()
+    data.set_value("player", "position", player.global_position)
+    data.set_value("player", "health", player.health)
+    data.set_value("player", "hunger", player.hunger)
+    data.set_value("player", "thirst", player.thirst)
+    data.set_value("player", "skin", skin_index)
+    data.set_value("inventory", "wood", inventory.Wood)
+    data.set_value("inventory", "stone", inventory.Stone)
+    data.set_value("inventory", "fiber", inventory.Fiber)
+    var error := data.save("user://island_server_save.cfg")
+    _message("World saved" if error == OK else "Save failed")
+
+func _load_game() -> void:
+    var data := ConfigFile.new()
+    if data.load("user://island_server_save.cfg") != OK:
+        return
+    player.global_position = data.get_value("player", "position", player.global_position)
+    player.health = float(data.get_value("player", "health", 100.0))
+    player.hunger = float(data.get_value("player", "hunger", 100.0))
+    player.thirst = float(data.get_value("player", "thirst", 100.0))
+    skin_index = clampi(int(data.get_value("player", "skin", 0)), 0, SKIN_COLORS.size() - 1)
+    inventory.Wood = int(data.get_value("inventory", "wood", 0))
+    inventory.Stone = int(data.get_value("inventory", "stone", 0))
+    inventory.Fiber = int(data.get_value("inventory", "fiber", 0))
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_WM_CLOSE_REQUEST and is_instance_valid(player):
+        var data := ConfigFile.new()
+        data.set_value("player", "position", player.global_position)
+        data.set_value("player", "health", player.health)
+        data.set_value("player", "hunger", player.hunger)
+        data.set_value("player", "thirst", player.thirst)
+        data.set_value("player", "skin", skin_index)
+        data.set_value("inventory", "wood", inventory.Wood)
+        data.set_value("inventory", "stone", inventory.Stone)
+        data.set_value("inventory", "fiber", inventory.Fiber)
+        data.save("user://island_server_save.cfg")
