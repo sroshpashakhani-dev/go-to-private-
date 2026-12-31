@@ -12,6 +12,7 @@ var in_vehicle := false
 var wall_color := Color(0.42, 0.29, 0.17)
 const COSMETIC_COUNT := 5000
 const THEME_NAMES := ["ICE", "NATURE", "FIRE"]
+const THEME_HUES := [0.55, 0.29, 0.045]
 var inventory := {"Wood": 0, "Stone": 0, "Fiber": 0}
 var status_label: Label
 var inventory_label: Label
@@ -301,7 +302,7 @@ func _cycle_skin() -> void:
 func _apply_skin() -> void:
     if not is_instance_valid(player_visual):
         return
-    var hue := fposmod(float(skin_index) / float(COSMETIC_COUNT) + float(theme_index) * 0.333, 1.0)
+    var hue := fposmod(THEME_HUES[theme_index] + float(skin_index % 100) * 0.003, 1.0)
     var color := Color.from_hsv(hue, 0.78, 0.95)
     var material := StandardMaterial3D.new()
     material.albedo_color = color
