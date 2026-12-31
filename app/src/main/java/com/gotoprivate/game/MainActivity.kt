@@ -21,6 +21,7 @@ import java.io.InputStreamReader
 import java.io.PrintWriter
 import kotlin.concurrent.thread
 import kotlin.math.*
+import java.security.MessageDigest
 
 class MainActivity : Activity() {
     private lateinit var game: SurvivalGameView
@@ -81,10 +82,10 @@ private class SurvivalGameView(context: android.content.Context, private val net
     private var health=100; private var hunger=100; private var thirst=100
     private var wood=0; private var stone=0; private var metal=0
     private var walls=0; private var campfires=0; private var workbench=0
-    private var food=2; private var water=2; private var ammo=60; private var kills=0; private var weapon=0; private val weaponNames=listOf("BOW","CROSSBOW","EOKA","REVOLVER","SEMI PISTOL","PYTHON","THOMPSON","CUSTOM SMG","SAR","AK","BOLT RIFLE","PUMP SHOTGUN","M249"); private val attachmentNames=listOf("NONE","HOLO SIGHT","4X SCOPE","SILENCER","LASER","EXTENDED MAG","MUZZLE BOOST"); private var attachment=0; private val vehicleNames=listOf("RUST PICKUP","ARMORED TRUCK","OFF-ROAD JEEP","DESERT BUGGY","SPORTS CAR","RALLY CAR","MILITARY 4X4","UTILITY VAN","SNOWMOBILE","DIRT BIKE"); private var vehicle=0; private var driving=false
+    private var food=2; private var water=2; private var ammo=60; private var kills=0; private var weapon=0; private val weaponNames=listOf("BOW","CROSSBOW","EOKA","REVOLVER","SEMI PISTOL","PYTHON","THOMPSON","CUSTOM SMG","SAR","AK","BOLT RIFLE","PUMP SHOTGUN","M249"); private val attachmentNames=listOf("NONE","HOLO SIGHT","4X SCOPE","SILENCER","LASER","EXTENDED MAG","MUZZLE BOOST"); private var attachment=0; private val vehicleNames=listOf("RUST PICKUP","ARMORED TRUCK","OFF-ROAD JEEP","DESERT BUGGY","SPORTS CAR","RALLY CAR","MILITARY 4X4","UTILITY VAN","SNOWMOBILE","DIRT BIKE","QUAD BIKE","HEAVY HAULER","ARMORED SUV","PATROL BOAT","TRACTOR","MUSCLE CAR","RALLY HATCHBACK","ELECTRIC BUGGY","FLATBED TRUCK","APC TRANSPORT"); private var vehicle=0; private var driving=false
     private var enemyX=9f; private var enemyZ=18f; private var enemyHp=3
     private var dayPhase=0f; private var showInventory=false; private var lastEnemyHit=0L; private var jumpUntil=0L
-    private var skin=0; private var biome=0; private val biomeNames=listOf("FOREST","DESERT","SNOW","CITY"); private var moveX=0f; private var moveY=0f
+    private var skin=0; private var isAdmin=false; private var fuel=100; private var vehicleHealth=100; private var biome=0; private val biomeNames=listOf("FOREST","DESERT","SNOW","CITY"); private var moveX=0f; private var moveY=0f
     private var lastTick=System.currentTimeMillis()
     private var host=false
     private val peers=java.util.Collections.synchronizedList(mutableListOf<Socket>())
@@ -110,6 +111,34 @@ private class SurvivalGameView(context: android.content.Context, private val net
     }
     fun peerCount()=peers.size
     private fun recordRemote(line:String){val a=line.split(",");if(a.size>=4){val id=a[0];val x=a[1].toFloatOrNull();val z=a[2].toFloatOrNull();if(x!=null&&z!=null&&id!=playerId)remotePlayers[id]=x to z}}
+    private fun adminHash(salt:String,password:String):String {
+        val bytes=MessageDigest.getInstance("SHA-256").digest("$salt:$password".toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
+    private fun adminLogin() {
+        val prefs=context.getSharedPreferences("survival_save",0)
+        val savedUser=prefs.getString("admin_user",null)
+        val user=EditText(context); user.hint="نام کاربری ادمین"
+        val pass=EditText(context); pass.hint="رمز عبور"; pass.inputType=129
+        val panel=LinearLayout(context);panel.orientation=LinearLayout.VERTICAL
+        val pad=(18*resources.displayMetrics.density).toInt();panel.setPadding(pad,pad,pad,pad)
+        if(savedUser==null) {
+            panel.addView(user);panel.addView(pass)
+            AlertDialog.Builder(context).setTitle("ساخت حساب ادمین").setMessage("حساب ادمین فقط روی همین دستگاه ذخیره می‌شود. رمز را در چت نفرست.")
+                .setView(panel).setPositiveButton("ساخت حساب") { _,_ ->
+                    val u=user.text.toString().trim();val pw=pass.text.toString()
+                    if(u.length<3||pw.length<8){Toast.makeText(context,"نام کاربری حداقل ۳ و رمز حداقل ۸ نویسه باشد",Toast.LENGTH_LONG).show()}
+                    else {val salt=java.util.UUID.randomUUID().toString();prefs.edit().putString("admin_user",u).putString("admin_salt",salt).putString("admin_hash",adminHash(salt,pw)).apply();isAdmin=true;screen=Screen.SKINS;invalidate();Toast.makeText(context,"حساب ادمین ساخته شد؛ همه اسکین‌ها رایگان‌اند",Toast.LENGTH_LONG).show()}
+                }.setNegativeButton("لغو",null).show()
+        } else {
+            panel.addView(user);panel.addView(pass)
+            AlertDialog.Builder(context).setTitle("ورود ادمین").setView(panel).setPositiveButton("ورود") { _,_ ->
+                val salt=prefs.getString("admin_salt","") ?: "";val hash=prefs.getString("admin_hash","") ?: ""
+                if(user.text.toString().trim()==savedUser && adminHash(salt,pass.text.toString())==hash){isAdmin=true;screen=Screen.SKINS;invalidate()}
+                else Toast.makeText(context,"نام کاربری یا رمز اشتباه است",Toast.LENGTH_LONG).show()
+            }.setNegativeButton("لغو",null).show()
+        }
+    }
     private fun saveGame(){val e=context.getSharedPreferences("survival_save",0).edit();e.putFloat("px",px).putFloat("pz",pz).putInt("hp",health).putInt("hunger",hunger).putInt("thirst",thirst).putInt("wood",wood).putInt("stone",stone).putInt("metal",metal).putInt("walls",walls).putInt("fires",campfires).putInt("bench",workbench).putInt("skin",skin).putInt("biome",biome).putInt("food",food).putInt("water",water).putInt("ammo",ammo).putInt("kills",kills).putInt("weapon",weapon).apply()}
     private fun text(c:Canvas,t:String,x:Float,y:Float,size:Float=22f,color:Int=Color.WHITE) { p.color=color;p.textSize=size;p.typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD);c.drawText(t,x,y,p) }
     private fun rect(c:Canvas,x:Float,y:Float,r:Float,b:Float,color:Int) { p.color=color;c.drawRoundRect(x,y,r,b,16f,16f,p) }
@@ -131,7 +160,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
             text(c,"Offline survival prototype",w*.5f-110,h*.91f,16f,0xFFB7DCE8.toInt());return
         }
         if(screen==Screen.SKINS) {
-            c.drawColor(Color.rgb(15,27,35));text(c,"SKIN ADMIN",w*.5f-100,65f,34f)
+            c.drawColor(Color.rgb(15,27,35));text(c,if(isAdmin)"ADMIN • ALL SKINS FREE" else "SKIN ADMIN",w*.5f-145,65f,30f)
             text(c,"انتخاب ظاهر بازیکن",w*.5f-90,105f,20f)
             for(i in skins.indices) { val yy= h*.28f+i*75f; button(c,(if(skin==i)"✓  " else "")+skins[i],w*.5f-140,yy,280f,55f) }
             button(c,"BACK",20f,h-80f,130f,55f);return
@@ -165,7 +194,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
         rect(c,26f,76f,176f,84f,0xFF4B2424.toInt());rect(c,26f,76f,26f+150f*health/100f,84f,0xFF39C46A.toInt())
         text(c,"WOOD $wood  STONE $stone  METAL $metal",26f,96f,16f)
         text(c,"WALL $walls  FIRE $campfires  BENCH T$workbench",26f,120f,14f)
-        text(c,"FOOD $food  WATER $water  AMMO $ammo  KILLS $kills",26f,145f,14f);text(c,"WEAPON ${weaponNames[weapon]} • ${attachmentNames[attachment]}",26f,166f,14f);if(driving) text(c,"DRIVING: ${vehicleNames[vehicle]}",26f,188f,14f,Color.YELLOW)
+        text(c,"FOOD $food  WATER $water  AMMO $ammo  KILLS $kills",26f,145f,14f);text(c,"WEAPON ${weaponNames[weapon]} • ${attachmentNames[attachment]}",26f,166f,14f);if(driving) text(c,"DRIVING: ${vehicleNames[vehicle]} • FUEL $fuel% • VEH HP $vehicleHealth%",26f,188f,14f,Color.YELLOW)
         val period=if(dayPhase<1f) "DAY" else "NIGHT";text(c,period,w-105f,52f,14f)
         text(c,if(host)"HOST • ${peers.size}/3" else if(client!=null)"CONNECTED" else "SOLO",w-155f,32f,15f)
         p.color=0x88202A32.toInt();c.drawCircle(100f,h-92f,66f,p);p.color=Color.WHITE;c.drawCircle(100f+moveX*34f,h-92f+moveY*34f,20f,p)
@@ -180,7 +209,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
     override fun onTouchEvent(e:MotionEvent):Boolean {
         val w=width.toFloat();val h=height.toFloat()
         if(e.actionMasked==MotionEvent.ACTION_UP){
-            if(screen==Screen.MENU){when{e.y>h*.36f&&e.y<h*.49f->{AlertDialog.Builder(context).setTitle("Choose your world").setItems(arrayOf("Forest","Desert","Snow Mountains","Abandoned City")){_,which->biome=which;screen=Screen.GAME;saveGame();invalidate()}.show()};e.y>h*.49f&&e.y<h*.63f->{AlertDialog.Builder(context).setTitle("Multiplayer LAN").setItems(arrayOf("Create Hotspot Host","Join Host by IP")){_,which->screen=Screen.GAME;invalidate();netAction(if(which==0)"host" else "join")}.show()};e.y>h*.63f&&e.y<h*.78f->screen=Screen.SKINS}}
+            if(screen==Screen.MENU){when{e.y>h*.36f&&e.y<h*.49f->{AlertDialog.Builder(context).setTitle("Choose your world").setItems(arrayOf("Forest","Desert","Snow Mountains","Abandoned City")){_,which->biome=which;screen=Screen.GAME;saveGame();invalidate()}.show()};e.y>h*.49f&&e.y<h*.63f->{AlertDialog.Builder(context).setTitle("Multiplayer LAN").setItems(arrayOf("Create Hotspot Host","Join Host by IP")){_,which->screen=Screen.GAME;invalidate();netAction(if(which==0)"host" else "join")}.show()};e.y>h*.63f&&e.y<h*.78f->adminLogin()}}
             else if(screen==Screen.SKINS){if(e.y>h-95f)screen=Screen.MENU else {val i=((e.y-h*.28f)/75f).toInt();if(i in skins.indices)skin=i}}
             else if(e.x>w*.48f && e.x<w*.48f+140f && e.y>h-75f){jumpUntil=System.currentTimeMillis()+450L}
             else if(screen==Screen.GAME && health<=0){health=100;hunger=75;thirst=75;px=0f;pz=0f;enemyX=9f;enemyZ=18f;enemyHp=3}
@@ -190,7 +219,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
                 e.y>h-116f->{if(wood>=10&&stone>=5){wood-=10;stone-=5;walls++}else Toast.makeText(context,"برای دیوار ۱۰ چوب و ۵ سنگ لازم است",Toast.LENGTH_SHORT).show()}
                 e.y>h-166f->{when{workbench==0&&wood>=5&&stone>=3->{wood-=5;stone-=3;workbench=1};workbench==1&&wood>=10&&metal>=5->{wood-=10;metal-=5;workbench=2};workbench==2&&wood>=20&&metal>=10->{wood-=20;metal-=10;workbench=3};wood>=3->{wood-=3;campfires++};else->Toast.makeText(context,"منابع کافی نیست",Toast.LENGTH_SHORT).show()}}
                 e.y>h-216f->{if(ammo>0){ammo--;enemyHp-=((when(weapon){0,1,2->1;3,4,5->2;6,7,8,9->3;else->4})+(if(attachment==2||attachment==6)1 else 0));if(enemyHp<=0){kills++;food++;enemyHp=3;enemyX=px+(-15..15).random();enemyZ=pz+(12..28).random()}}else Toast.makeText(context,"No ammo",Toast.LENGTH_SHORT).show()}
-                e.y>h-266f->{wood+=3;stone+=2;metal+=1;if(food<5)food++;if(water<5)water++};e.y>h-414f->{AlertDialog.Builder(context).setTitle("WEAPON ATTACHMENTS").setItems(attachmentNames.toTypedArray()){_,which->attachment=which;invalidate()}.show()};e.y>h-366f->{AlertDialog.Builder(context).setTitle("GARAGE • SELECT VEHICLE").setItems(vehicleNames.toTypedArray()){_,which->vehicle=which;driving=!driving;Toast.makeText(context,if(driving)"${vehicleNames[vehicle]} READY • DRIVE" else "EXITED VEHICLE",Toast.LENGTH_SHORT).show();invalidate()}.show()};e.y>h-316f->{weapon=(weapon+1)%weaponNames.size}
+                e.y>h-266f->{wood+=3;stone+=2;metal+=1;if(food<5)food++;if(water<5)water++};e.y>h-414f->{AlertDialog.Builder(context).setTitle("WEAPON ATTACHMENTS").setItems(attachmentNames.toTypedArray()){_,which->attachment=which;invalidate()}.show()};e.y>h-366f->{AlertDialog.Builder(context).setTitle("GARAGE • 20 VEHICLES").setItems(vehicleNames.toTypedArray()){_,which->vehicle=which;driving=true;if(fuel==0)fuel=35;Toast.makeText(context,"${vehicleNames[vehicle]} READY • DRIVE",Toast.LENGTH_SHORT).show();invalidate()}.show()};e.y>h-316f->{weapon=(weapon+1)%weaponNames.size}
             }}
             moveX=0f;moveY=0f;saveGame();invalidate();return true
         }
@@ -200,5 +229,5 @@ private class SurvivalGameView(context: android.content.Context, private val net
         }
         return true
     }
-    override fun onAttachedToWindow(){super.onAttachedToWindow();post(object:Runnable{override fun run(){val now=System.currentTimeMillis();if(now-lastTick>120000L){hunger=(hunger-1).coerceAtLeast(0);thirst=(thirst-2).coerceAtLeast(0);if(hunger==0||thirst==0)health=(health-1).coerceAtLeast(0);lastTick=now;saveGame()};val dist=hypot(enemyX-px,enemyZ-pz);if(dist<3.5f&&now-lastEnemyHit>2500L){health=(health-8).coerceAtLeast(0);lastEnemyHit=now};dayPhase=(dayPhase+.00011f)%2f;val speed=if(driving).34f else .12f;px+=(moveX*cos(yaw)+moveY*sin(yaw))*speed;pz+=(-moveX*sin(yaw)+moveY*cos(yaw))*speed;invalidate();postDelayed(this,33L)}})}
+    override fun onAttachedToWindow(){super.onAttachedToWindow();post(object:Runnable{override fun run(){val now=System.currentTimeMillis();if(now-lastTick>120000L){hunger=(hunger-1).coerceAtLeast(0);thirst=(thirst-2).coerceAtLeast(0);if(hunger==0||thirst==0)health=(health-1).coerceAtLeast(0);lastTick=now;saveGame()};val dist=hypot(enemyX-px,enemyZ-pz);if(dist<3.5f&&now-lastEnemyHit>2500L){health=(health-8).coerceAtLeast(0);lastEnemyHit=now};dayPhase=(dayPhase+.00011f)%2f;val speed=if(driving && fuel>0 && vehicleHealth>0) (when(vehicle){3,8,9,10,17->.48f;4,5,15,16->.62f;1,2,6,12,19->.30f;11,18->.25f;else->.38f}) else .12f;if(driving && (moveX!=0f||moveY!=0f) && now%1000L<40L)fuel=(fuel-1).coerceAtLeast(0);px+=(moveX*cos(yaw)+moveY*sin(yaw))*speed;pz+=(-moveX*sin(yaw)+moveY*cos(yaw))*speed;invalidate();postDelayed(this,33L)}})}
 }
