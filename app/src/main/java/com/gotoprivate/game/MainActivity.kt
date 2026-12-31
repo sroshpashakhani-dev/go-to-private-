@@ -176,7 +176,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
                 e.y>h-116f->{if(wood>=10&&stone>=5){wood-=10;stone-=5;walls++}else Toast.makeText(context,"برای دیوار ۱۰ چوب و ۵ سنگ لازم است",Toast.LENGTH_SHORT).show()}
                 e.y>h-166f->{when{workbench==0&&wood>=5&&stone>=3->{wood-=5;stone-=3;workbench=1};workbench==1&&wood>=10&&metal>=5->{wood-=10;metal-=5;workbench=2};workbench==2&&wood>=20&&metal>=10->{wood-=20;metal-=10;workbench=3};wood>=3->{wood-=3;campfires++};else->Toast.makeText(context,"منابع کافی نیست",Toast.LENGTH_SHORT).show()}}
                 e.y>h-216f->{if(ammo>0){ammo--;enemyHp-=when(weapon){0->1;1->2;else->3};if(enemyHp<=0){kills++;food++;enemyHp=3;enemyX=px+(-15..15).random();enemyZ=pz+(12..28).random()}}else Toast.makeText(context,"No ammo",Toast.LENGTH_SHORT).show()}
-                e.y>h-316f->{weapon=(weapon+1)%weaponNames.size};e.y>h-266f->{wood+=3;stone+=2;metal+=1;if(food<5)food++;if(water<5)water++}
+                e.y>h-266f->{wood+=3;stone+=2;metal+=1;if(food<5)food++;if(water<5)water++};e.y>h-316f->{weapon=(weapon+1)%weaponNames.size}
             }}
             moveX=0f;moveY=0f;saveGame();invalidate();return true
         }
