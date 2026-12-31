@@ -42,6 +42,7 @@ jobs:
           use_preset_export_path: true
           cache: true
           verbose: true
+          export_debug: true
 
       - name: Verify APK exists
         run: test -s build/IslandSurvival.apk
