@@ -81,7 +81,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
     private var health=100; private var hunger=100; private var thirst=100
     private var wood=0; private var stone=0; private var metal=0
     private var walls=0; private var campfires=0; private var workbench=0
-    private var food=2; private var water=2; private var ammo=12; private var kills=0; private var weapon=0; private val weaponNames=listOf("BOW","PISTOL","RIFLE")
+    private var food=2; private var water=2; private var ammo=60; private var kills=0; private var weapon=0; private val weaponNames=listOf("BOW","CROSSBOW","EOKA","REVOLVER","SEMI PISTOL","PYTHON","THOMPSON","CUSTOM SMG","SAR","AK","BOLT RIFLE","PUMP SHOTGUN","M249"); private val attachmentNames=listOf("NONE","HOLO SIGHT","4X SCOPE","SILENCER","LASER","EXTENDED MAG","MUZZLE BOOST"); private var attachment=0; private val vehicleNames=listOf("RUST PICKUP","ARMORED TRUCK","OFF-ROAD JEEP","DESERT BUGGY","SPORTS CAR","RALLY CAR","MILITARY 4X4","UTILITY VAN","SNOWMOBILE","DIRT BIKE"); private var vehicle=0; private var driving=false
     private var enemyX=9f; private var enemyZ=18f; private var enemyHp=3
     private var dayPhase=0f; private var showInventory=false; private var lastEnemyHit=0L; private var jumpUntil=0L
     private var skin=0; private var biome=0; private val biomeNames=listOf("FOREST","DESERT","SNOW","CITY"); private var moveX=0f; private var moveY=0f
@@ -92,7 +92,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
     private val playerId=java.util.UUID.randomUUID().toString().take(6)
     private val remotePlayers=java.util.concurrent.ConcurrentHashMap<String,Pair<Float,Float>>()
     private val trees=ArrayList<Pair<Float,Float>>()
-    private val skins=listOf("Survivor","Forest Ranger","Shadow","Arctic")
+    private val skins=listOf("Survivor","Forest Ranger","Shadow","Arctic","LEGENDARY • Ice King","LEGENDARY • Inferno","LEGENDARY • Phantom","LEGENDARY • Gold Raider","LEGENDARY • Cyber Wolf","LEGENDARY • Wasteland","LEGENDARY • Royal Guard","LEGENDARY • Neon Samurai")
     init {
         val prefs=context.getSharedPreferences("survival_save",0)
         px=prefs.getFloat("px",0f);pz=prefs.getFloat("pz",0f);health=prefs.getInt("hp",100);hunger=prefs.getInt("hunger",100);thirst=prefs.getInt("thirst",100);wood=prefs.getInt("wood",0);stone=prefs.getInt("stone",0);metal=prefs.getInt("metal",0);walls=prefs.getInt("walls",0);campfires=prefs.getInt("fires",0);workbench=prefs.getInt("bench",0);skin=prefs.getInt("skin",0);biome=prefs.getInt("biome",0);food=prefs.getInt("food",2);water=prefs.getInt("water",2);ammo=prefs.getInt("ammo",12);kills=prefs.getInt("kills",0);weapon=prefs.getInt("weapon",0)
@@ -151,7 +151,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
         else for(i in 0..22){val x=i*w/22f;p.color=if(biome==2)Color.rgb(180,200,213) else if(i%2==0)Color.rgb(35,76,45) else Color.rgb(43,88,49);c.drawCircle(x,horizon+(i%3)*5f,18f+(i%4)*5f,p)}
         val visible=if(biome==3) emptyList() else trees.mapNotNull{(tx,tz)->val dx=tx-px;val dz=tz-pz;val f=dx*sin(yaw)+dz*cos(yaw);val s=dx*cos(yaw)-dz*sin(yaw);if(f<2f||f>42f)null else Triple(s,f,0)}.sortedByDescending{it.second}
         for((side,depth,_) in visible){val sc=1f/depth;val sx=w*.5f+side*h*.82f*sc;val by=horizon+h*.72f*sc;val th=h*1.8f*sc;val cr=h*2.4f*sc;if(sx !in -80f..(w+80f))continue;p.color=Color.rgb(79,52,31);c.drawRect(sx-th*.09f,by-th*.48f,sx+th*.09f,by,p);p.color=Color.rgb(22,75,35);c.drawCircle(sx,by-th*.55f,cr*.38f,p);p.color=Color.rgb(31,91,42);c.drawCircle(sx-cr*.16f,by-th*.68f,cr*.27f,p)}
-        fill(c,if(skin==3)Color.rgb(205,216,225) else Color.rgb(165,119,86),floatArrayOf(w*.73f,h,w*.78f,h*.82f,w*.84f,h*.79f,w*.88f,h))
+        if(driving){fill(c,Color.rgb(32,42,49),floatArrayOf(w*.20f,h,w*.29f,h*.77f,w*.71f,h*.77f,w*.80f,h));fill(c,Color.rgb(91,125,145),floatArrayOf(w*.34f,h*.78f,w*.40f,h*.67f,w*.60f,h*.67f,w*.66f,h*.78f));p.color=Color.BLACK;c.drawCircle(w*.31f,h*.91f,22f,p);c.drawCircle(w*.69f,h*.91f,22f,p)}else fill(c,if(skin==3)Color.rgb(205,216,225) else Color.rgb(165,119,86),floatArrayOf(w*.73f,h,w*.78f,h*.82f,w*.84f,h*.79f,w*.88f,h))
         fill(c,Color.rgb(91,65,43),floatArrayOf(w*.80f,h*.88f,w*.83f,h*.62f,w*.86f,h*.61f,w*.85f,h*.9f))
         // visible pieces of the player's base
         for(i in 0 until walls.coerceAtMost(5)){val bx=w*.60f+i*24f;p.color=Color.rgb(112,91,69);c.drawRect(bx,h*.82f,bx+22f,h*.9f,p);p.color=Color.rgb(145,125,96);c.drawRect(bx,h*.82f,bx+22f,h*.835f,p)}
@@ -165,11 +165,11 @@ private class SurvivalGameView(context: android.content.Context, private val net
         rect(c,26f,76f,176f,84f,0xFF4B2424.toInt());rect(c,26f,76f,26f+150f*health/100f,84f,0xFF39C46A.toInt())
         text(c,"WOOD $wood  STONE $stone  METAL $metal",26f,96f,16f)
         text(c,"WALL $walls  FIRE $campfires  BENCH T$workbench",26f,120f,14f)
-        text(c,"FOOD $food  WATER $water  AMMO $ammo  KILLS $kills",26f,145f,14f);text(c,"WEAPON ${weaponNames[weapon]}",26f,166f,14f)
+        text(c,"FOOD $food  WATER $water  AMMO $ammo  KILLS $kills",26f,145f,14f);text(c,"WEAPON ${weaponNames[weapon]} • ${attachmentNames[attachment]}",26f,166f,14f);if(driving) text(c,"DRIVING: ${vehicleNames[vehicle]}",26f,188f,14f,Color.YELLOW)
         val period=if(dayPhase<1f) "DAY" else "NIGHT";text(c,period,w-105f,52f,14f)
         text(c,if(host)"HOST • ${peers.size}/3" else if(client!=null)"CONNECTED" else "SOLO",w-155f,32f,15f)
         p.color=0x88202A32.toInt();c.drawCircle(100f,h-92f,66f,p);p.color=Color.WHITE;c.drawCircle(100f+moveX*34f,h-92f+moveY*34f,20f,p)
-        button(c,"WEAPON",w-170f,h-314f,150f,44f);button(c,"GATHER",w-170f,h-264f,150f,44f);button(c,"ATTACK",w-170f,h-214f,150f,44f);button(c,"CRAFT",w-170f,h-164f,150f,44f);button(c,"BUILD",w-170f,h-114f,150f,44f);button(c,"INVENTORY",w-170f,h-64f,150f,42f);button(c,"JUMP",w*.48f,h-64f,125f,42f)
+        button(c,"ATTACHMENT",w-170f,h-414f,150f,40f);button(c,"VEHICLE",w-170f,h-366f,150f,40f);button(c,"WEAPON",w-170f,h-314f,150f,44f);button(c,"GATHER",w-170f,h-264f,150f,44f);button(c,"ATTACK",w-170f,h-214f,150f,44f);button(c,"CRAFT",w-170f,h-164f,150f,44f);button(c,"BUILD",w-170f,h-114f,150f,44f);button(c,"INVENTORY",w-170f,h-64f,150f,42f);button(c,"JUMP",w*.48f,h-64f,125f,42f)
         val ex=enemyX-px;val ez=enemyZ-pz;val ef=ex*sin(yaw)+ez*cos(yaw);val es=ex*cos(yaw)-ez*sin(yaw)
         if(ef>2f&&ef<30f){val scale=1f/ef;val sx=w*.5f+es*h*.82f*scale;val sy=horizon+h*.72f*scale;p.color=Color.rgb(95,42,34);c.drawCircle(sx,sy-h*1.0f*scale,h*.12f*scale,p);c.drawRect(sx-h*.07f*scale,sy-h*.9f*scale,sx+h*.07f*scale,sy,p)}
         for((_,pos) in remotePlayers){val dx=pos.first-px;val dz=pos.second-pz;val rf=dx*sin(yaw)+dz*cos(yaw);val rs=dx*cos(yaw)-dz*sin(yaw);if(rf>1f&&rf<45f){val sc=1f/rf;val rx=w*.5f+rs*h*.82f*sc;val ry=horizon+h*.72f*sc;p.color=Color.CYAN;c.drawCircle(rx,ry-h*.72f*sc,h*.09f*sc,p);text(c,"ALLY",rx-18f,ry-h*.9f*sc,12f,Color.CYAN)}}
@@ -189,8 +189,8 @@ private class SurvivalGameView(context: android.content.Context, private val net
                 e.y>h-66f->{showInventory=!showInventory}
                 e.y>h-116f->{if(wood>=10&&stone>=5){wood-=10;stone-=5;walls++}else Toast.makeText(context,"برای دیوار ۱۰ چوب و ۵ سنگ لازم است",Toast.LENGTH_SHORT).show()}
                 e.y>h-166f->{when{workbench==0&&wood>=5&&stone>=3->{wood-=5;stone-=3;workbench=1};workbench==1&&wood>=10&&metal>=5->{wood-=10;metal-=5;workbench=2};workbench==2&&wood>=20&&metal>=10->{wood-=20;metal-=10;workbench=3};wood>=3->{wood-=3;campfires++};else->Toast.makeText(context,"منابع کافی نیست",Toast.LENGTH_SHORT).show()}}
-                e.y>h-216f->{if(ammo>0){ammo--;enemyHp-=when(weapon){0->1;1->2;else->3};if(enemyHp<=0){kills++;food++;enemyHp=3;enemyX=px+(-15..15).random();enemyZ=pz+(12..28).random()}}else Toast.makeText(context,"No ammo",Toast.LENGTH_SHORT).show()}
-                e.y>h-266f->{wood+=3;stone+=2;metal+=1;if(food<5)food++;if(water<5)water++};e.y>h-316f->{weapon=(weapon+1)%weaponNames.size}
+                e.y>h-216f->{if(ammo>0){ammo--;enemyHp-=((when(weapon){0,1,2->1;3,4,5->2;6,7,8,9->3;else->4})+(if(attachment==2||attachment==6)1 else 0));if(enemyHp<=0){kills++;food++;enemyHp=3;enemyX=px+(-15..15).random();enemyZ=pz+(12..28).random()}}else Toast.makeText(context,"No ammo",Toast.LENGTH_SHORT).show()}
+                e.y>h-266f->{wood+=3;stone+=2;metal+=1;if(food<5)food++;if(water<5)water++};e.y>h-414f->{AlertDialog.Builder(context).setTitle("WEAPON ATTACHMENTS").setItems(attachmentNames.toTypedArray()){_,which->attachment=which;invalidate()}.show()};e.y>h-366f->{AlertDialog.Builder(context).setTitle("GARAGE • SELECT VEHICLE").setItems(vehicleNames.toTypedArray()){_,which->vehicle=which;driving=!driving;Toast.makeText(context,if(driving)"${vehicleNames[vehicle]} READY • DRIVE" else "EXITED VEHICLE",Toast.LENGTH_SHORT).show();invalidate()}.show()};e.y>h-316f->{weapon=(weapon+1)%weaponNames.size}
             }}
             moveX=0f;moveY=0f;saveGame();invalidate();return true
         }
@@ -200,5 +200,5 @@ private class SurvivalGameView(context: android.content.Context, private val net
         }
         return true
     }
-    override fun onAttachedToWindow(){super.onAttachedToWindow();post(object:Runnable{override fun run(){val now=System.currentTimeMillis();if(now-lastTick>120000L){hunger=(hunger-1).coerceAtLeast(0);thirst=(thirst-2).coerceAtLeast(0);if(hunger==0||thirst==0)health=(health-1).coerceAtLeast(0);lastTick=now;saveGame()};val dist=hypot(enemyX-px,enemyZ-pz);if(dist<3.5f&&now-lastEnemyHit>2500L){health=(health-8).coerceAtLeast(0);lastEnemyHit=now};dayPhase=(dayPhase+.00011f)%2f;val speed=.12f;px+=(moveX*cos(yaw)+moveY*sin(yaw))*speed;pz+=(-moveX*sin(yaw)+moveY*cos(yaw))*speed;invalidate();postDelayed(this,33L)}})}
+    override fun onAttachedToWindow(){super.onAttachedToWindow();post(object:Runnable{override fun run(){val now=System.currentTimeMillis();if(now-lastTick>120000L){hunger=(hunger-1).coerceAtLeast(0);thirst=(thirst-2).coerceAtLeast(0);if(hunger==0||thirst==0)health=(health-1).coerceAtLeast(0);lastTick=now;saveGame()};val dist=hypot(enemyX-px,enemyZ-pz);if(dist<3.5f&&now-lastEnemyHit>2500L){health=(health-8).coerceAtLeast(0);lastEnemyHit=now};dayPhase=(dayPhase+.00011f)%2f;val speed=if(driving).34f else .12f;px+=(moveX*cos(yaw)+moveY*sin(yaw))*speed;pz+=(-moveX*sin(yaw)+moveY*cos(yaw))*speed;invalidate();postDelayed(this,33L)}})}
 }
