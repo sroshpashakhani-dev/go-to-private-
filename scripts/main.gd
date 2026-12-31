@@ -293,7 +293,7 @@ func _message(value: String) -> void:
     message_timer = 3.0
 
 func _cycle_skin() -> void:
-    skin_index = (skin_index + 1) % SKIN_COLORS.size()
+    skin_index = (skin_index + 1) % COSMETIC_COUNT
     _apply_skin()
     _save_game()
     _message("FREE COSMETIC %d / %d" % [skin_index + 1, COSMETIC_COUNT])
@@ -394,7 +394,7 @@ func _load_game() -> void:
     player.health = float(data.get_value("player", "health", 100.0))
     player.hunger = float(data.get_value("player", "hunger", 100.0))
     player.thirst = float(data.get_value("player", "thirst", 100.0))
-    skin_index = clampi(int(data.get_value("player", "skin", 0)), 0, SKIN_COLORS.size() - 1)
+    skin_index = clampi(int(data.get_value("player", "skin", 0)), 0, COSMETIC_COUNT - 1)
     inventory.Wood = int(data.get_value("inventory", "wood", 0))
     inventory.Stone = int(data.get_value("inventory", "stone", 0))
     inventory.Fiber = int(data.get_value("inventory", "fiber", 0))
