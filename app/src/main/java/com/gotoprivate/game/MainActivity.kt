@@ -15,6 +15,7 @@ import android.widget.TextView
 import android.widget.Toast
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.NetworkInterface
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.PrintWriter
@@ -29,12 +30,25 @@ class MainActivity : Activity() {
         game = SurvivalGameView(this) { action -> multiplayer(action) }
         setContentView(game)
     }
+    private fun findLocalIp(): String {
+        try {
+            val interfaces=NetworkInterface.getNetworkInterfaces()
+            while(interfaces.hasMoreElements()) {
+                val addresses=interfaces.nextElement().inetAddresses
+                while(addresses.hasMoreElements()) {
+                    val address=addresses.nextElement()
+                    if(!address.isLoopbackAddress && address is java.net.Inet4Address && address.isSiteLocalAddress) return address.hostAddress ?: "unknown"
+                }
+            }
+        } catch(_:Exception) {}
+        return "IP not found"
+    }
     private fun multiplayer(action: String) {
         if (action == "host") {
             thread {
                 try {
                     val server = ServerSocket(45454)
-                    runOnUiThread { Toast.makeText(this, "میزبان آماده است؛ IP گوشی را به دوستان بده", Toast.LENGTH_LONG).show(); game.setNetwork("HOST") }
+                    runOnUiThread { Toast.makeText(this, "HOST READY • ${findLocalIp()}:45454", Toast.LENGTH_LONG).show(); game.setNetwork("HOST") }
                     while (true) {
                         val s = server.accept()
                         if (game.peerCount() >= 3) { s.close(); continue }
