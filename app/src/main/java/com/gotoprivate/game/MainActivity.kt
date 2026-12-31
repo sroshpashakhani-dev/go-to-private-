@@ -67,6 +67,9 @@ private class SurvivalGameView(context: android.content.Context, private val net
     private var health=100; private var hunger=100; private var thirst=100
     private var wood=0; private var stone=0; private var metal=0
     private var walls=0; private var campfires=0; private var workbench=0
+    private var food=2; private var water=2; private var ammo=12; private var kills=0
+    private var enemyX=9f; private var enemyZ=18f; private var enemyHp=3
+    private var dayPhase=0f; private var showInventory=false
     private var skin=0; private var moveX=0f; private var moveY=0f
     private var lastTick=System.currentTimeMillis()
     private var host=false
@@ -75,6 +78,8 @@ private class SurvivalGameView(context: android.content.Context, private val net
     private val trees=ArrayList<Pair<Float,Float>>()
     private val skins=listOf("Survivor","Forest Ranger","Shadow","Arctic")
     init {
+        val prefs=context.getSharedPreferences("survival_save",0)
+        px=prefs.getFloat("px",0f);pz=prefs.getFloat("pz",0f);health=prefs.getInt("hp",100);hunger=prefs.getInt("hunger",100);thirst=prefs.getInt("thirst",100);wood=prefs.getInt("wood",0);stone=prefs.getInt("stone",0);metal=prefs.getInt("metal",0);walls=prefs.getInt("walls",0);campfires=prefs.getInt("fires",0);workbench=prefs.getInt("bench",0);skin=prefs.getInt("skin",0);food=prefs.getInt("food",2);water=prefs.getInt("water",2);ammo=prefs.getInt("ammo",12);kills=prefs.getInt("kills",0)
         for(i in 0 until 70) { val a=i*137.5f*PI.toFloat()/180f; val r=5f+(i%13)*2.1f; trees.add(cos(a)*r to sin(a)*r) }
         isFocusable=true
     }
@@ -85,6 +90,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
     }
     fun setClient(s:Socket) { client=s; invalidate(); thread { try { val out=PrintWriter(s.getOutputStream(),true); while(true){out.println("$px,$pz,$health");Thread.sleep(100)} }catch(_:Exception){} } }
     fun peerCount()=peers.size
+    private fun saveGame(){val e=context.getSharedPreferences("survival_save",0).edit();e.putFloat("px",px).putFloat("pz",pz).putInt("hp",health).putInt("hunger",hunger).putInt("thirst",thirst).putInt("wood",wood).putInt("stone",stone).putInt("metal",metal).putInt("walls",walls).putInt("fires",campfires).putInt("bench",workbench).putInt("skin",skin).putInt("food",food).putInt("water",water).putInt("ammo",ammo).putInt("kills",kills).apply()}
     private fun text(c:Canvas,t:String,x:Float,y:Float,size:Float=22f,color:Int=Color.WHITE) { p.color=color;p.textSize=size;p.typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD);c.drawText(t,x,y,p) }
     private fun rect(c:Canvas,x:Float,y:Float,r:Float,b:Float,color:Int) { p.color=color;c.drawRoundRect(x,y,r,b,16f,16f,p) }
     private fun button(c:Canvas,label:String,x:Float,y:Float,w:Float,h:Float) { rect(c,x,y,x+w,y+h,0xDD263B36.toInt());text(c,label,x+20,y+h*.65f,22f) }
@@ -128,9 +134,10 @@ private class SurvivalGameView(context: android.content.Context, private val net
         text(c,"HP $health   FOOD $hunger   WATER $thirst",26f,70f,16f)
         text(c,"WOOD $wood  STONE $stone  METAL $metal",26f,96f,16f)
         text(c,"WALL $walls  FIRE $campfires  BENCH $workbench",26f,120f,14f)
+        text(c,"FOOD $food  WATER $water  AMMO $ammo  KILLS $kills",26f,145f,14f)
         text(c,if(host)"HOST • ${peers.size}/3" else if(client!=null)"CONNECTED" else "SOLO",w-155f,32f,15f)
         p.color=0x88202A32.toInt();c.drawCircle(100f,h-92f,66f,p);p.color=Color.WHITE;c.drawCircle(100f+moveX*34f,h-92f+moveY*34f,20f,p)
-        button(c,"GATHER",w-170f,h-210f,150f,48f);button(c,"CRAFT",w-170f,h-156f,150f,48f);button(c,"BUILD",w-170f,h-102f,150f,48f);button(c,"MENU",w-170f,h-48f,150f,42f)
+        button(c,"GATHER",w-170f,h-264f,150f,44f);button(c,"ATTACK",w-170f,h-214f,150f,44f);button(c,"CRAFT",w-170f,h-164f,150f,44f);button(c,"BUILD",w-170f,h-114f,150f,44f);button(c,"INVENTORY",w-170f,h-64f,150f,42f)
         text(c,"FIRST PERSON",w*.5f-65f,30f,14f)
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
@@ -138,8 +145,14 @@ private class SurvivalGameView(context: android.content.Context, private val net
         if(e.actionMasked==MotionEvent.ACTION_UP){
             if(screen==Screen.MENU){when{e.y>h*.36f&&e.y<h*.49f->screen=Screen.GAME;e.y>h*.49f&&e.y<h*.63f->{AlertDialog.Builder(context).setTitle("Multiplayer LAN").setItems(arrayOf("Create Hotspot Host","Join Host by IP")){_,which->netAction(if(which==0)"host" else "join")}.show()};e.y>h*.63f&&e.y<h*.78f->screen=Screen.SKINS}}
             else if(screen==Screen.SKINS){if(e.y>h-95f)screen=Screen.MENU else {val i=((e.y-h*.28f)/75f).toInt();if(i in skins.indices)skin=i}}
-            else if(e.x>w-185f){when{e.y>h-58f->screen=Screen.MENU;e.y>h-112f->{if(wood>=10&&stone>=5){wood-=10;stone-=5;walls++}else Toast.makeText(context,"برای دیوار ۱۰ چوب و ۵ سنگ لازم است",Toast.LENGTH_SHORT).show()};e.y>h-166f->{if(wood>=5&&stone>=3){wood-=5;stone-=3;workbench++}else if(wood>=3){wood-=3;campfires++}else Toast.makeText(context,"منابع کافی نیست",Toast.LENGTH_SHORT).show()};e.y>h-220f->{wood+=3;stone+=2;metal+=1}}}
-            moveX=0f;moveY=0f;invalidate();return true
+            else if(e.x>w-185f){when{
+                e.y>h-66f->{showInventory=!showInventory}
+                e.y>h-116f->{if(wood>=10&&stone>=5){wood-=10;stone-=5;walls++}else Toast.makeText(context,"برای دیوار ۱۰ چوب و ۵ سنگ لازم است",Toast.LENGTH_SHORT).show()}
+                e.y>h-166f->{if(wood>=5&&stone>=3){wood-=5;stone-=3;workbench++}else if(wood>=3){wood-=3;campfires++}else Toast.makeText(context,"منابع کافی نیست",Toast.LENGTH_SHORT).show()}
+                e.y>h-216f->{if(ammo>0){ammo--;if(enemyHp>0)enemyHp--;if(enemyHp<=0){kills++;food++;enemyHp=3;enemyX=px+(-15..15).random();enemyZ=pz+(12..28).random()}}else Toast.makeText(context,"No ammo",Toast.LENGTH_SHORT).show()}
+                e.y>h-266f->{wood+=3;stone+=2;metal+=1;if(food<5)food++}
+            }}
+            moveX=0f;moveY=0f;saveGame();invalidate();return true
         }
         if(e.actionMasked==MotionEvent.ACTION_DOWN||e.actionMasked==MotionEvent.ACTION_MOVE){
             if(screen==Screen.GAME){if(e.x<210f&&e.y>h-190f){moveX=((e.x-100f)/60f).coerceIn(-1f,1f);moveY=((e.y-(h-92f))/60f).coerceIn(-1f,1f)}else if(e.x>w*.35f&&e.x<w-185f)yaw+=(e.x-w*.5f)/w*.018f}
@@ -147,5 +160,5 @@ private class SurvivalGameView(context: android.content.Context, private val net
         }
         return true
     }
-    override fun onAttachedToWindow(){super.onAttachedToWindow();post(object:Runnable{override fun run(){val now=System.currentTimeMillis();if(now-lastTick>20000L){hunger=(hunger-1).coerceAtLeast(0);thirst=(thirst-2).coerceAtLeast(0);if(hunger==0||thirst==0)health=(health-1).coerceAtLeast(0);lastTick=now};val speed=.12f;px+=(moveX*cos(yaw)+moveY*sin(yaw))*speed;pz+=(-moveX*sin(yaw)+moveY*cos(yaw))*speed;invalidate();postDelayed(this,33L)}})}
+    override fun onAttachedToWindow(){super.onAttachedToWindow();post(object:Runnable{override fun run(){val now=System.currentTimeMillis();if(now-lastTick>20000L){hunger=(hunger-1).coerceAtLeast(0);thirst=(thirst-2).coerceAtLeast(0);if(hunger==0||thirst==0)health=(health-1).coerceAtLeast(0);lastTick=now;saveGame()};dayPhase=(dayPhase+.001f)%2f;val speed=.12f;px+=(moveX*cos(yaw)+moveY*sin(yaw))*speed;pz+=(-moveX*sin(yaw)+moveY*cos(yaw))*speed;invalidate();postDelayed(this,33L)}})}
 }
