@@ -75,7 +75,8 @@ private class SurvivalGameView(context: android.content.Context, private val net
     private var host=false
     private val peers=java.util.Collections.synchronizedList(mutableListOf<Socket>())
     private var client:Socket?=null
-    @Volatile private var remoteX=0f; @Volatile private var remoteZ=12f; @Volatile private var remoteHp=100; @Volatile private var remoteVisible=false
+    private val playerId=java.util.UUID.randomUUID().toString().take(6)
+    private val remotePlayers=java.util.concurrent.ConcurrentHashMap<String,Pair<Float,Float>>()
     private val trees=ArrayList<Pair<Float,Float>>()
     private val skins=listOf("Survivor","Forest Ranger","Shadow","Arctic")
     init {
@@ -84,16 +85,17 @@ private class SurvivalGameView(context: android.content.Context, private val net
         for(i in 0 until 70) { val a=i*137.5f*PI.toFloat()/180f; val r=5f+(i%13)*2.1f; trees.add(cos(a)*r to sin(a)*r) }
         isFocusable=true
     }
-    fun setNetwork(mode:String) { host=mode=="HOST"; invalidate(); if(host) thread { while(host){val msg="$px,$pz,$health"; synchronized(peers){peers.toList().forEach{try{PrintWriter(it.getOutputStream(),true).println(msg)}catch(_:Exception){}}};Thread.sleep(100)} } }
+    fun setNetwork(mode:String) { host=mode=="HOST"; invalidate(); if(host) thread { while(host){val msg="HOST,$px,$pz,$health"; synchronized(peers){peers.toList().forEach{try{PrintWriter(it.getOutputStream(),true).println(msg)}catch(_:Exception){}}};Thread.sleep(100)} } }
     fun addPeer(s:Socket) {
         peers.add(s)
-        thread { try { val r=BufferedReader(InputStreamReader(s.getInputStream())); while(true){val line=r.readLine()?:break;synchronized(peers){peers.toList().filter{it!==s}.forEach{try{PrintWriter(it.getOutputStream(),true).println(line)}catch(_:Exception){}}}} } catch(_:Exception){} finally { peers.remove(s); try{s.close()}catch(_:Exception){} } }
+        thread { try { val r=BufferedReader(InputStreamReader(s.getInputStream())); while(true){val line=r.readLine()?:break;recordRemote(line);synchronized(peers){peers.toList().filter{it!==s}.forEach{try{PrintWriter(it.getOutputStream(),true).println(line)}catch(_:Exception){}}}} } catch(_:Exception){} finally { peers.remove(s); try{s.close()}catch(_:Exception){} } }
     }
     fun setClient(s:Socket) { client=s; invalidate()
-        thread { try { val out=PrintWriter(s.getOutputStream(),true); while(true){out.println("$px,$pz,$health");Thread.sleep(100)} }catch(_:Exception){} }
-        thread { try { val r=BufferedReader(InputStreamReader(s.getInputStream()));while(true){val a=r.readLine()?.split(",")?:break;if(a.size>=3){remoteX=a[0].toFloatOrNull()?:0f;remoteZ=a[1].toFloatOrNull()?:0f;remoteHp=a[2].toIntOrNull()?:100;remoteVisible=true;postInvalidate()}} }catch(_:Exception){remoteVisible=false} }
+        thread { try { val out=PrintWriter(s.getOutputStream(),true); while(true){out.println("$playerId,$px,$pz,$health");Thread.sleep(100)} }catch(_:Exception){} }
+        thread { try { val r=BufferedReader(InputStreamReader(s.getInputStream()));while(true){val a=r.readLine()?.split(",")?:break;if(a.size>=4){recordRemote(a.joinToString(","));postInvalidate()}} }catch(_:Exception){} }
     }
     fun peerCount()=peers.size
+    private fun recordRemote(line:String){val a=line.split(",");if(a.size>=4){val id=a[0];val x=a[1].toFloatOrNull();val z=a[2].toFloatOrNull();if(x!=null&&z!=null&&id!=playerId)remotePlayers[id]=x to z}}
     private fun saveGame(){val e=context.getSharedPreferences("survival_save",0).edit();e.putFloat("px",px).putFloat("pz",pz).putInt("hp",health).putInt("hunger",hunger).putInt("thirst",thirst).putInt("wood",wood).putInt("stone",stone).putInt("metal",metal).putInt("walls",walls).putInt("fires",campfires).putInt("bench",workbench).putInt("skin",skin).putInt("food",food).putInt("water",water).putInt("ammo",ammo).putInt("kills",kills).apply()}
     private fun text(c:Canvas,t:String,x:Float,y:Float,size:Float=22f,color:Int=Color.WHITE) { p.color=color;p.textSize=size;p.typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD);c.drawText(t,x,y,p) }
     private fun rect(c:Canvas,x:Float,y:Float,r:Float,b:Float,color:Int) { p.color=color;c.drawRoundRect(x,y,r,b,16f,16f,p) }
@@ -146,7 +148,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
         button(c,"GATHER",w-170f,h-264f,150f,44f);button(c,"ATTACK",w-170f,h-214f,150f,44f);button(c,"CRAFT",w-170f,h-164f,150f,44f);button(c,"BUILD",w-170f,h-114f,150f,44f);button(c,"INVENTORY",w-170f,h-64f,150f,42f);button(c,"JUMP",w*.48f,h-64f,125f,42f)
         val ex=enemyX-px;val ez=enemyZ-pz;val ef=ex*sin(yaw)+ez*cos(yaw);val es=ex*cos(yaw)-ez*sin(yaw)
         if(ef>2f&&ef<30f){val scale=1f/ef;val sx=w*.5f+es*h*.82f*scale;val sy=horizon+h*.72f*scale;p.color=Color.rgb(95,42,34);c.drawCircle(sx,sy-h*1.0f*scale,h*.12f*scale,p);c.drawRect(sx-h*.07f*scale,sy-h*.9f*scale,sx+h*.07f*scale,sy,p)}
-        if(remoteVisible){val dx=remoteX-px;val dz=remoteZ-pz;val rf=dx*sin(yaw)+dz*cos(yaw);val rs=dx*cos(yaw)-dz*sin(yaw);if(rf>1f&&rf<45f){val sc=1f/rf;val rx=w*.5f+rs*h*.82f*sc;val ry=horizon+h*.72f*sc;p.color=Color.CYAN;c.drawCircle(rx,ry-h*.72f*sc,h*.09f*sc,p);text(c,"ALLY",rx-18f,ry-h*.9f*sc,12f,Color.CYAN)}}
+        for((_,pos) in remotePlayers){val dx=pos.first-px;val dz=pos.second-pz;val rf=dx*sin(yaw)+dz*cos(yaw);val rs=dx*cos(yaw)-dz*sin(yaw);if(rf>1f&&rf<45f){val sc=1f/rf;val rx=w*.5f+rs*h*.82f*sc;val ry=horizon+h*.72f*sc;p.color=Color.CYAN;c.drawCircle(rx,ry-h*.72f*sc,h*.09f*sc,p);text(c,"ALLY",rx-18f,ry-h*.9f*sc,12f,Color.CYAN)}}
         if(showInventory){rect(c,w*.25f,h*.2f,w*.75f,h*.8f,0xEE101820.toInt());text(c,"BACKPACK",w*.42f,h*.29f,26f);text(c,"WOOD $wood   STONE $stone",w*.32f,h*.4f,19f);text(c,"METAL $metal   AMMO $ammo",w*.32f,h*.49f,19f);text(c,"FOOD $food   WATER $water",w*.32f,h*.58f,19f);text(c,"WALLS $walls   WORKBENCH $workbench",w*.32f,h*.67f,16f);text(c,"Tap INVENTORY to close",w*.32f,h*.74f,15f)}
         text(c,"FIRST PERSON",w*.5f-65f,30f,14f)
     }
