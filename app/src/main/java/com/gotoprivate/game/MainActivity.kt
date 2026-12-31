@@ -1,6 +1,7 @@
 package com.gotoprivate.game
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -8,169 +9,143 @@ import android.graphics.Path
 import android.graphics.Color
 import android.view.MotionEvent
 import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import java.net.ServerSocket
+import java.net.Socket
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.PrintWriter
+import kotlin.concurrent.thread
 import kotlin.math.*
 
 class MainActivity : Activity() {
+    private lateinit var game: SurvivalGameView
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
-        setContentView(SurvivalGameView(this))
+        game = SurvivalGameView(this) { action -> multiplayer(action) }
+        setContentView(game)
+    }
+    private fun multiplayer(action: String) {
+        if (action == "host") {
+            thread {
+                try {
+                    val server = ServerSocket(45454)
+                    runOnUiThread { Toast.makeText(this, "میزبان آماده است؛ IP گوشی را به دوستان بده", Toast.LENGTH_LONG).show(); game.setNetwork("HOST") }
+                    while (true) {
+                        val s = server.accept()
+                        if (game.peerCount() >= 3) { s.close(); continue }
+                        game.addPeer(s)
+                    }
+                } catch (e: Exception) { runOnUiThread { Toast.makeText(this, "خطای میزبان: ${e.message}", Toast.LENGTH_LONG).show() } }
+            }
+        } else {
+            val field = EditText(this); field.hint = "IP میزبان (مثلاً 192.168.43.1)"
+            AlertDialog.Builder(this).setTitle("اتصال به میزبان").setView(field)
+                .setPositiveButton("اتصال") { _, _ ->
+                    val ip = field.text.toString().trim()
+                    thread {
+                        try {
+                            val s = Socket(ip, 45454)
+                            game.setClient(s)
+                            runOnUiThread { Toast.makeText(this, "وصل شدی!", Toast.LENGTH_SHORT).show() }
+                        } catch (e: Exception) { runOnUiThread { Toast.makeText(this, "اتصال ناموفق: ${e.message}", Toast.LENGTH_LONG).show() } }
+                    }
+                }.setNegativeButton("لغو", null).show()
+        }
     }
 }
 
-private class SurvivalGameView(context: android.content.Context) : View(context) {
+private class SurvivalGameView(context: android.content.Context, private val netAction:(String)->Unit) : View(context) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var px = 0f
-    private var pz = 0f
-    private var yaw = 0f
-    private var health = 100
-    private var hunger = 100
-    private var thirst = 100
-    private var wood = 0
-    private var stone = 0
-    private var moveX = 0f
-    private var moveY = 0f
-    private var lastTick = System.currentTimeMillis()
-    private var gather = false
-    private val trees = ArrayList<Pair<Float, Float>>()
+    private enum class Screen { MENU, GAME, SKINS }
+    private var screen = Screen.MENU
+    private var px=0f; private var pz=0f; private var yaw=0f
+    private var health=100; private var hunger=100; private var thirst=100
+    private var wood=0; private var stone=0; private var metal=0
+    private var walls=0; private var campfires=0; private var workbench=0
+    private var skin=0; private var moveX=0f; private var moveY=0f
+    private var lastTick=System.currentTimeMillis()
+    private var host=false
+    private val peers=java.util.Collections.synchronizedList(mutableListOf<Socket>())
+    private var client:Socket?=null
+    private val trees=ArrayList<Pair<Float,Float>>()
+    private val skins=listOf("Survivor","Forest Ranger","Shadow","Arctic")
     init {
-        for (i in 0 until 70) {
-            val angle = (i * 137.5f) * Math.PI.toFloat() / 180f
-            val radius = 5f + (i % 13) * 2.1f
-            trees.add(Pair(cos(angle) * radius, sin(angle) * radius))
-        }
-        isFocusable = true
+        for(i in 0 until 70) { val a=i*137.5f*PI.toFloat()/180f; val r=5f+(i%13)*2.1f; trees.add(cos(a)*r to sin(a)*r) }
+        isFocusable=true
     }
-    private fun fill(c: Canvas, color: Int, points: FloatArray) {
-        p.color = color
-        val path = Path()
-        path.moveTo(points[0], points[1])
-        var i = 2
-        while (i < points.size) { path.lineTo(points[i], points[i + 1]); i += 2 }
-        path.close()
-        c.drawPath(path, p)
+    fun setNetwork(mode:String) { host=mode=="HOST"; invalidate() }
+    fun addPeer(s:Socket) {
+        peers.add(s)
+        thread { try { val r=BufferedReader(InputStreamReader(s.getInputStream())); while(r.readLine()!=null){} } catch(_:Exception){} finally { peers.remove(s); try{s.close()}catch(_:Exception){} } }
     }
-    override fun onDraw(c: Canvas) {
-        super.onDraw(c)
-        val w = width.toFloat()
-        val h = height.toFloat()
-        val horizon = h * 0.43f
-        c.drawColor(Color.rgb(117, 166, 190))
-        p.color = Color.rgb(190, 205, 185)
-        c.drawCircle(w * .18f, h * .15f, h * .08f, p)
-        fill(c, Color.rgb(55, 91, 62), floatArrayOf(0f,horizon,w,horizon,w,h,0f,h))
-        fill(c, Color.rgb(87, 103, 63), floatArrayOf(w*.44f,horizon,w*.56f,horizon,w,h,0f,h))
-        // Perspective ground tracks
-        p.color = Color.argb(45, 235, 225, 170)
-        p.strokeWidth = 2f
-        for (i in 1..9) {
-            val y = horizon + (h-horizon) * i / 10f
-            c.drawLine(w*.5f-(y-horizon)*.55f, y, w*.5f+(y-horizon)*.55f, y, p)
+    fun setClient(s:Socket) { client=s; invalidate(); thread { try { val out=PrintWriter(s.getOutputStream(),true); while(true){out.println("$px,$pz,$health");Thread.sleep(100)} }catch(_:Exception){} } }
+    fun peerCount()=peers.size
+    private fun text(c:Canvas,t:String,x:Float,y:Float,size:Float=22f,color:Int=Color.WHITE) { p.color=color;p.textSize=size;p.typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD);c.drawText(t,x,y,p) }
+    private fun rect(c:Canvas,x:Float,y:Float,r:Float,b:Float,color:Int) { p.color=color;c.drawRoundRect(x,y,r,b,16f,16f,p) }
+    private fun button(c:Canvas,label:String,x:Float,y:Float,w:Float,h:Float) { rect(c,x,y,x+w,y+h,0xDD263B36.toInt());text(c,label,x+20,y+h*.65f,22f) }
+    private fun fill(c:Canvas,color:Int,pts:FloatArray) { p.color=color;val path=Path();path.moveTo(pts[0],pts[1]);var i=2;while(i<pts.size){path.lineTo(pts[i],pts[i+1]);i+=2};path.close();c.drawPath(path,p) }
+    override fun onDraw(c:Canvas) {
+        super.onDraw(c);val w=width.toFloat();val h=height.toFloat()
+        if(screen==Screen.MENU) {
+            c.drawColor(Color.rgb(11,22,35))
+            // icy throne-inspired menu backdrop
+            fill(c,Color.rgb(25,68,91),floatArrayOf(w*.18f,h,w*.28f,h*.28f,w*.38f,h*.18f,w*.46f,h*.34f,w*.54f,h*.12f,w*.63f,h*.3f,w*.77f,h))
+            p.color=Color.rgb(145,211,229);p.strokeWidth=5f
+            for(i in 0..8)c.drawLine(w*.5f,h*.12f,w*.1f+i*w*.1f,h*.82f,p)
+            text(c,"GO TO PRIVATE",w*.5f-150,h*.18f,42f)
+            text(c,"SURVIVE • CRAFT • BUILD",w*.5f-140,h*.25f,18f,0xFFB7DCE8.toInt())
+            button(c,"SINGLE PLAYER",w*.5f-145,h*.38f,290f,58f)
+            button(c,"MULTIPLAYER  (2-4)",w*.5f-145,h*.51f,290f,58f)
+            button(c,"SKIN ADMIN",w*.5f-145,h*.64f,290f,58f)
+            text(c,"Offline survival prototype",w*.5f-110,h*.91f,16f,0xFFB7DCE8.toInt());return
         }
-        // distant tree line
-        for (i in 0..22) {
-            val x = i * w / 22f
-            p.color = if (i % 2 == 0) Color.rgb(35,76,45) else Color.rgb(43,88,49)
-            c.drawCircle(x, horizon + (i%3)*5f, 18f + (i%4)*5f, p)
+        if(screen==Screen.SKINS) {
+            c.drawColor(Color.rgb(15,27,35));text(c,"SKIN ADMIN",w*.5f-100,65f,34f)
+            text(c,"انتخاب ظاهر بازیکن",w*.5f-90,105f,20f)
+            for(i in skins.indices) { val yy= h*.28f+i*75f; button(c,(if(skin==i)"✓  " else "")+skins[i],w*.5f-140,yy,280f,55f) }
+            button(c,"BACK",20f,h-80f,130f,55f);return
         }
-        val visible = trees.mapNotNull { (tx,tz) ->
-            val dx = tx - px
-            val dz = tz - pz
-            val forward = dx * sin(yaw) + dz * cos(yaw)
-            val side = dx * cos(yaw) - dz * sin(yaw)
-            if (forward < 2f || forward > 42f) null else Triple(side, forward, tx to tz)
-        }.sortedByDescending { it.second }
-        for ((side, depth, _) in visible) {
-            val scale = 1f / depth
-            val sx = w*.5f + side * (h*.82f) * scale
-            val baseY = horizon + (h*.72f) * scale
-            val trunkH = h * 1.8f * scale
-            val crown = h * 2.4f * scale
-            if (sx < -80f || sx > w+80f) continue
-            p.color = Color.rgb(79,52,31)
-            c.drawRect(sx-trunkH*.09f, baseY-trunkH*.48f, sx+trunkH*.09f, baseY, p)
-            p.color = Color.rgb(22, 68 + (depth.toInt()%3)*5, 31)
-            c.drawCircle(sx, baseY-trunkH*.55f, crown*.38f, p)
-            p.color = Color.rgb(31, 91, 42)
-            c.drawCircle(sx-crown*.16f, baseY-trunkH*.68f, crown*.27f, p)
-        }
-        // first-person hands and simple held tool silhouette
-        p.color = Color.rgb(177, 133, 100)
-        fill(c, Color.rgb(165, 119, 86), floatArrayOf(w*.73f,h,w*.78f,h*.82f,w*.84f,h*.79f,w*.88f,h))
-        fill(c, Color.rgb(91, 65, 43), floatArrayOf(w*.80f,h*.88f,w*.83f,h*.62f,w*.86f,h*.61f,w*.85f,h*.9f))
-        // crosshair
-        p.color = Color.WHITE
-        p.strokeWidth = 2.5f
-        c.drawLine(w*.5f-12f,h*.5f,w*.5f-4f,h*.5f,p)
-        c.drawLine(w*.5f+4f,h*.5f,w*.5f+12f,h*.5f,p)
-        c.drawLine(w*.5f,h*.5f-12f,w*.5f,h*.5f-4f,p)
-        c.drawLine(w*.5f,h*.5f+4f,w*.5f,h*.5f+12f,p)
-        // HUD
-        p.color = 0xCC101820.toInt()
-        c.drawRoundRect(16f,14f,370f,104f,14f,14f,p)
-        p.color = Color.WHITE
-        p.textSize = 21f
-        c.drawText("GO TO PRIVATE  |  SURVIVAL", 30f,42f,p)
-        p.textSize = 16f
-        c.drawText("HP $health    FOOD $hunger    WATER $thirst",30f,70f,p)
-        c.drawText("WOOD $wood    STONE $stone",30f,94f,p)
-        // touch joystick
-        p.color = 0x88202A32.toInt()
-        c.drawCircle(100f,h-92f,66f,p)
-        p.color = Color.WHITE
-        c.drawCircle(100f+moveX*34f,h-92f+moveY*34f,20f,p)
-        // action buttons
-        p.color = 0xCC243C35.toInt()
-        c.drawRoundRect(w-174f,h-145f,w-22f,h-78f,16f,16f,p)
-        c.drawRoundRect(w-174f,h-68f,w-22f,h-18f,16f,16f,p)
-        p.color = Color.WHITE
-        p.textSize = 18f
-        c.drawText("GATHER",w-143f,h-103f,p)
-        c.drawText("JUMP",w-130f,h-35f,p)
-        p.textSize = 13f
-        c.drawText("FIRST PERSON",w-145f,30f,p)
+        // first-person forest scene
+        val horizon=h*.43f;c.drawColor(Color.rgb(117,166,190))
+        p.color=Color.rgb(190,205,185);c.drawCircle(w*.18f,h*.15f,h*.08f,p)
+        fill(c,Color.rgb(55,91,62),floatArrayOf(0f,horizon,w,horizon,w,h,0f,h))
+        fill(c,Color.rgb(87,103,63),floatArrayOf(w*.44f,horizon,w*.56f,horizon,w,h,0f,h))
+        p.color=0x3323E0A0;p.strokeWidth=2f
+        for(i in 1..9){val y=horizon+(h-horizon)*i/10f;c.drawLine(w*.5f-(y-horizon)*.55f,y,w*.5f+(y-horizon)*.55f,y,p)}
+        for(i in 0..22){val x=i*w/22f;p.color=if(i%2==0)Color.rgb(35,76,45) else Color.rgb(43,88,49);c.drawCircle(x,horizon+(i%3)*5f,18f+(i%4)*5f,p)}
+        val visible=trees.mapNotNull{(tx,tz)->val dx=tx-px;val dz=tz-pz;val f=dx*sin(yaw)+dz*cos(yaw);val s=dx*cos(yaw)-dz*sin(yaw);if(f<2f||f>42f)null else Triple(s,f,0)}.sortedByDescending{it.second}
+        for((side,depth,_) in visible){val sc=1f/depth;val sx=w*.5f+side*h*.82f*sc;val by=horizon+h*.72f*sc;val th=h*1.8f*sc;val cr=h*2.4f*sc;if(sx !in -80f..(w+80f))continue;p.color=Color.rgb(79,52,31);c.drawRect(sx-th*.09f,by-th*.48f,sx+th*.09f,by,p);p.color=Color.rgb(22,75,35);c.drawCircle(sx,by-th*.55f,cr*.38f,p);p.color=Color.rgb(31,91,42);c.drawCircle(sx-cr*.16f,by-th*.68f,cr*.27f,p)}
+        fill(c,if(skin==3)Color.rgb(205,216,225) else Color.rgb(165,119,86),floatArrayOf(w*.73f,h,w*.78f,h*.82f,w*.84f,h*.79f,w*.88f,h))
+        fill(c,Color.rgb(91,65,43),floatArrayOf(w*.80f,h*.88f,w*.83f,h*.62f,w*.86f,h*.61f,w*.85f,h*.9f))
+        p.color=Color.WHITE;p.strokeWidth=2.5f;c.drawLine(w*.5f-12,h*.5f,w*.5f+12,h*.5f,p);c.drawLine(w*.5f,h*.5f-12,w*.5f,h*.5f+12,p)
+        rect(c,12f,12f,405f,118f,0xCC101820.toInt())
+        text(c,"GO TO PRIVATE  •  ${skins[skin]}",26f,42f,20f)
+        text(c,"HP $health   FOOD $hunger   WATER $thirst",26f,70f,16f)
+        text(c,"WOOD $wood  STONE $stone  METAL $metal",26f,96f,16f)
+        text(c,"WALL $walls  FIRE $campfires  BENCH $workbench",26f,120f,14f)
+        text(c,if(host)"HOST • ${peers.size}/3" else if(client!=null)"CONNECTED" else "SOLO",w-155f,32f,15f)
+        p.color=0x88202A32.toInt();c.drawCircle(100f,h-92f,66f,p);p.color=Color.WHITE;c.drawCircle(100f+moveX*34f,h-92f+moveY*34f,20f,p)
+        button(c,"GATHER",w-170f,h-210f,150f,48f);button(c,"CRAFT",w-170f,h-156f,150f,48f);button(c,"BUILD",w-170f,h-102f,150f,48f);button(c,"MENU",w-170f,h-48f,150f,42f)
+        text(c,"FIRST PERSON",w*.5f-65f,30f,14f)
     }
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        val w = width.toFloat()
-        val h = height.toFloat()
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                if (e.x < 210f && e.y > h-190f) {
-                    moveX = ((e.x-100f)/60f).coerceIn(-1f,1f)
-                    moveY = ((e.y-(h-92f))/60f).coerceIn(-1f,1f)
-                } else if (e.x > w-190f && e.y > h-155f && e.y < h-72f) {
-                    if (!gather) { wood++; if (wood%3==0) stone++ }
-                    gather = true
-                } else if (e.x > w*.35f && e.x < w-190f) {
-                    yaw += (e.x - w*.5f) / w * .018f
-                }
-                invalidate()
-                return true
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                moveX=0f; moveY=0f; gather=false
-                return true
-            }
+    override fun onTouchEvent(e:MotionEvent):Boolean {
+        val w=width.toFloat();val h=height.toFloat()
+        if(e.actionMasked==MotionEvent.ACTION_UP){
+            if(screen==Screen.MENU){when{e.y>h*.36f&&e.y<h*.49f->screen=Screen.GAME;e.y>h*.49f&&e.y<h*.63f->{AlertDialog.Builder(context).setTitle("Multiplayer LAN").setItems(arrayOf("Create Hotspot Host","Join Host by IP")){_,which->netAction(if(which==0)"host" else "join")}.show()};e.y>h*.63f&&e.y<h*.78f->screen=Screen.SKINS}}
+            else if(screen==Screen.SKINS){if(e.y>h-95f)screen=Screen.MENU else {val i=((e.y-h*.28f)/75f).toInt();if(i in skins.indices)skin=i}}
+            else if(e.x>w-185f){when{e.y>h-58f->screen=Screen.MENU;e.y>h-112f->{if(wood>=10&&stone>=5){wood-=10;stone-=5;walls++}else Toast.makeText(context,"برای دیوار ۱۰ چوب و ۵ سنگ لازم است",Toast.LENGTH_SHORT).show()};e.y>h-166f->{if(wood>=5&&stone>=3){wood-=5;stone-=3;workbench++}else if(wood>=3){wood-=3;campfires++}else Toast.makeText(context,"منابع کافی نیست",Toast.LENGTH_SHORT).show()};e.y>h-220f->{wood+=3;stone+=2;metal+=1}}}
+            moveX=0f;moveY=0f;invalidate();return true
+        }
+        if(e.actionMasked==MotionEvent.ACTION_DOWN||e.actionMasked==MotionEvent.ACTION_MOVE){
+            if(screen==Screen.GAME){if(e.x<210f&&e.y>h-190f){moveX=((e.x-100f)/60f).coerceIn(-1f,1f);moveY=((e.y-(h-92f))/60f).coerceIn(-1f,1f)}else if(e.x>w*.35f&&e.x<w-185f)yaw+=(e.x-w*.5f)/w*.018f}
+            invalidate();return true
         }
         return true
     }
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        post(object: Runnable {
-            override fun run() {
-                val now=System.currentTimeMillis()
-                if (now-lastTick>15000L) {
-                    hunger=(hunger-1).coerceAtLeast(0)
-                    thirst=(thirst-2).coerceAtLeast(0)
-                    if (hunger==0 || thirst==0) health=(health-1).coerceAtLeast(0)
-                    lastTick=now
-                }
-                val speed=0.12f
-                px += (moveX*cos(yaw) + moveY*sin(yaw))*speed
-                pz += (-moveX*sin(yaw) + moveY*cos(yaw))*speed
-                invalidate()
-                postDelayed(this,33L)
-            }
-        })
-    }
+    override fun onAttachedToWindow(){super.onAttachedToWindow();post(object:Runnable{override fun run(){val now=System.currentTimeMillis();if(now-lastTick>20000L){hunger=(hunger-1).coerceAtLeast(0);thirst=(thirst-2).coerceAtLeast(0);if(hunger==0||thirst==0)health=(health-1).coerceAtLeast(0);lastTick=now};val speed=.12f;px+=(moveX*cos(yaw)+moveY*sin(yaw))*speed;pz+=(-moveX*sin(yaw)+moveY*cos(yaw))*speed;invalidate();postDelayed(this,33L)}})}
 }
