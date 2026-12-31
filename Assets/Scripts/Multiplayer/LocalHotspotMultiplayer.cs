@@ -5,6 +5,7 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Globalization;
 using System.Threading;
 using UnityEngine;
 
@@ -47,9 +48,9 @@ namespace GoToPrivate.Multiplayer
             if (sendTimer >= 0.1f)
             {
                 sendTimer = 0f;
-                string packet = localId + "|" + player.position.x.ToString("F2") + "|" +
-                    player.position.y.ToString("F2") + "|" + player.position.z.ToString("F2") + "|" +
-                    player.eulerAngles.y.ToString("F1");
+                string packet = localId + "|" + player.position.x.ToString("F2", CultureInfo.InvariantCulture) + "|" +
+                    player.position.y.ToString("F2", CultureInfo.InvariantCulture) + "|" + player.position.z.ToString("F2", CultureInfo.InvariantCulture) + "|" +
+                    player.eulerAngles.y.ToString("F1", CultureInfo.InvariantCulture);
                 if (isHost) Broadcast(packet, null);
                 else SendToHost(packet);
             }
@@ -138,7 +139,10 @@ namespace GoToPrivate.Multiplayer
                 {
                     string line;
                     while (running && (line = reader.ReadLine()) != null)
+                    {
+                        incoming.Enqueue(line);
                         Broadcast(line, c);
+                    }
                 }
             }
             catch { }
