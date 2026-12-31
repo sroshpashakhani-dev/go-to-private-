@@ -3,6 +3,7 @@ using GoToPrivate.Player;
 using GoToPrivate.UI;
 using GoToPrivate.InventorySystem;
 using GoToPrivate.Survival;
+using GoToPrivate.Multiplayer;
 
 namespace GoToPrivate.World
 {
@@ -60,6 +61,7 @@ namespace GoToPrivate.World
 
             if (FindObjectOfType<DayNightCycle>() == null) gameObject.AddComponent<DayNightCycle>();
             if (FindObjectOfType<SurvivalHUD>() == null) gameObject.AddComponent<SurvivalHUD>();
+            if (FindObjectOfType<LocalHotspotMultiplayer>() == null) gameObject.AddComponent<LocalHotspotMultiplayer>();
 
             for (int i = 0; i < 18; i++)
             {
