@@ -186,5 +186,5 @@ private class SurvivalGameView(context: android.content.Context, private val net
         }
         return true
     }
-    override fun onAttachedToWindow(){super.onAttachedToWindow();post(object:Runnable{override fun run(){val now=System.currentTimeMillis();if(now-lastTick>20000L){hunger=(hunger-1).coerceAtLeast(0);thirst=(thirst-2).coerceAtLeast(0);if(hunger==0||thirst==0)health=(health-1).coerceAtLeast(0);lastTick=now;saveGame()};val dist=hypot(enemyX-px,enemyZ-pz);if(dist<3.5f&&now-lastEnemyHit>2500L){health=(health-8).coerceAtLeast(0);lastEnemyHit=now};dayPhase=(dayPhase+.001f)%2f;val speed=.12f;px+=(moveX*cos(yaw)+moveY*sin(yaw))*speed;pz+=(-moveX*sin(yaw)+moveY*cos(yaw))*speed;invalidate();postDelayed(this,33L)}})}
+    override fun onAttachedToWindow(){super.onAttachedToWindow();post(object:Runnable{override fun run(){val now=System.currentTimeMillis();if(now-lastTick>120000L){hunger=(hunger-1).coerceAtLeast(0);thirst=(thirst-2).coerceAtLeast(0);if(hunger==0||thirst==0)health=(health-1).coerceAtLeast(0);lastTick=now;saveGame()};val dist=hypot(enemyX-px,enemyZ-pz);if(dist<3.5f&&now-lastEnemyHit>2500L){health=(health-8).coerceAtLeast(0);lastEnemyHit=now};dayPhase=(dayPhase+.00011f)%2f;val speed=.12f;px+=(moveX*cos(yaw)+moveY*sin(yaw))*speed;pz+=(-moveX*sin(yaw)+moveY*cos(yaw))*speed;invalidate();postDelayed(this,33L)}})}
 }
