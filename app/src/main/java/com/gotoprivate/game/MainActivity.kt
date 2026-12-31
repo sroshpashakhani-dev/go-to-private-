@@ -132,7 +132,8 @@ private class SurvivalGameView(context: android.content.Context, private val net
         for((side,depth,_) in visible){val sc=1f/depth;val sx=w*.5f+side*h*.82f*sc;val by=horizon+h*.72f*sc;val th=h*1.8f*sc;val cr=h*2.4f*sc;if(sx !in -80f..(w+80f))continue;p.color=Color.rgb(79,52,31);c.drawRect(sx-th*.09f,by-th*.48f,sx+th*.09f,by,p);p.color=Color.rgb(22,75,35);c.drawCircle(sx,by-th*.55f,cr*.38f,p);p.color=Color.rgb(31,91,42);c.drawCircle(sx-cr*.16f,by-th*.68f,cr*.27f,p)}
         fill(c,if(skin==3)Color.rgb(205,216,225) else Color.rgb(165,119,86),floatArrayOf(w*.73f,h,w*.78f,h*.82f,w*.84f,h*.79f,w*.88f,h))
         fill(c,Color.rgb(91,65,43),floatArrayOf(w*.80f,h*.88f,w*.83f,h*.62f,w*.86f,h*.61f,w*.85f,h*.9f))
-        if(dayPhase>1f){p.color=0x66020A20.toInt();c.drawRect(0f,0f,w,h,p)}\n        p.color=Color.WHITE;p.strokeWidth=2.5f;c.drawLine(w*.5f-12,h*.5f,w*.5f+12,h*.5f,p);c.drawLine(w*.5f,h*.5f-12,w*.5f,h*.5f+12,p)
+        if(dayPhase>1f){p.color=0x66020A20.toInt();c.drawRect(0f,0f,w,h,p)}
+        p.color=Color.WHITE;p.strokeWidth=2.5f;c.drawLine(w*.5f-12,h*.5f,w*.5f+12,h*.5f,p);c.drawLine(w*.5f,h*.5f-12,w*.5f,h*.5f+12,p)
         rect(c,12f,12f,405f,118f,0xCC101820.toInt())
         text(c,"GO TO PRIVATE  •  ${skins[skin]}",26f,42f,20f)
         text(c,"HP $health   FOOD $hunger   WATER $thirst",26f,70f,16f)
@@ -154,7 +155,8 @@ private class SurvivalGameView(context: android.content.Context, private val net
         if(e.actionMasked==MotionEvent.ACTION_UP){
             if(screen==Screen.MENU){when{e.y>h*.36f&&e.y<h*.49f->screen=Screen.GAME;e.y>h*.49f&&e.y<h*.63f->{AlertDialog.Builder(context).setTitle("Multiplayer LAN").setItems(arrayOf("Create Hotspot Host","Join Host by IP")){_,which->netAction(if(which==0)"host" else "join")}.show()};e.y>h*.63f&&e.y<h*.78f->screen=Screen.SKINS}}
             else if(screen==Screen.SKINS){if(e.y>h-95f)screen=Screen.MENU else {val i=((e.y-h*.28f)/75f).toInt();if(i in skins.indices)skin=i}}
-            else if(e.x>w*.48f && e.x<w*.48f+140f && e.y>h-75f){jumpUntil=System.currentTimeMillis()+450L}\n            else if(showInventory && e.x>w*.25f && e.x<w*.75f){when{e.y>h*.35f&&e.y<h*.46f->{if(food>0){food--;hunger=(hunger+30).coerceAtMost(100);health=(health+5).coerceAtMost(100)}};e.y>=h*.46f&&e.y<h*.57f->{if(water>0){water--;thirst=(thirst+35).coerceAtMost(100)}}}}
+            else if(e.x>w*.48f && e.x<w*.48f+140f && e.y>h-75f){jumpUntil=System.currentTimeMillis()+450L}
+            else if(showInventory && e.x>w*.25f && e.x<w*.75f){when{e.y>h*.35f&&e.y<h*.46f->{if(food>0){food--;hunger=(hunger+30).coerceAtMost(100);health=(health+5).coerceAtMost(100)}};e.y>=h*.46f&&e.y<h*.57f->{if(water>0){water--;thirst=(thirst+35).coerceAtMost(100)}}}}
             else if(e.x>w-185f){when{
                 e.y>h-66f->{showInventory=!showInventory}
                 e.y>h-116f->{if(wood>=10&&stone>=5){wood-=10;stone-=5;walls++}else Toast.makeText(context,"برای دیوار ۱۰ چوب و ۵ سنگ لازم است",Toast.LENGTH_SHORT).show()}
