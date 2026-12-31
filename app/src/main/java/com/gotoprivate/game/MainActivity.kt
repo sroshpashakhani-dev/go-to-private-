@@ -154,7 +154,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
         val ex=enemyX-px;val ez=enemyZ-pz;val ef=ex*sin(yaw)+ez*cos(yaw);val es=ex*cos(yaw)-ez*sin(yaw)
         if(ef>2f&&ef<30f){val scale=1f/ef;val sx=w*.5f+es*h*.82f*scale;val sy=horizon+h*.72f*scale;p.color=Color.rgb(95,42,34);c.drawCircle(sx,sy-h*1.0f*scale,h*.12f*scale,p);c.drawRect(sx-h*.07f*scale,sy-h*.9f*scale,sx+h*.07f*scale,sy,p)}
         for((_,pos) in remotePlayers){val dx=pos.first-px;val dz=pos.second-pz;val rf=dx*sin(yaw)+dz*cos(yaw);val rs=dx*cos(yaw)-dz*sin(yaw);if(rf>1f&&rf<45f){val sc=1f/rf;val rx=w*.5f+rs*h*.82f*sc;val ry=horizon+h*.72f*sc;p.color=Color.CYAN;c.drawCircle(rx,ry-h*.72f*sc,h*.09f*sc,p);text(c,"ALLY",rx-18f,ry-h*.9f*sc,12f,Color.CYAN)}}
-        if(showInventory){rect(c,w*.25f,h*.2f,w*.75f,h*.8f,0xEE101820.toInt());text(c,"BACKPACK",w*.42f,h*.29f,26f);text(c,"WOOD $wood   STONE $stone",w*.32f,h*.4f,19f);text(c,"METAL $metal   AMMO $ammo",w*.32f,h*.49f,19f);text(c,"FOOD $food   WATER $water",w*.32f,h*.58f,19f);text(c,"WALLS $walls   WORKBENCH $workbench",w*.32f,h*.67f,16f);text(c,"Tap INVENTORY to close",w*.32f,h*.74f,15f)}
+        if(showInventory){rect(c,w*.25f,h*.2f,w*.75f,h*.8f,0xEE101820.toInt());text(c,"BACKPACK",w*.42f,h*.29f,26f);text(c,"WOOD $wood   STONE $stone",w*.32f,h*.4f,19f);text(c,"METAL $metal   AMMO $ammo",w*.32f,h*.49f,19f);text(c,"FOOD $food   WATER $water",w*.32f,h*.58f,19f);text(c,"AMMO $ammo  •  Tap this row to craft",w*.32f,h*.64f,16f);text(c,"WALLS $walls   WORKBENCH $workbench",w*.32f,h*.71f,16f);text(c,"Tap INVENTORY to close",w*.32f,h*.74f,15f)}
         text(c,"FIRST PERSON",w*.5f-65f,30f,14f)
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
@@ -163,13 +163,13 @@ private class SurvivalGameView(context: android.content.Context, private val net
             if(screen==Screen.MENU){when{e.y>h*.36f&&e.y<h*.49f->{AlertDialog.Builder(context).setTitle("Choose your world").setItems(arrayOf("Forest","Desert","Snow Mountains","Abandoned City")){_,which->biome=which;screen=Screen.GAME;saveGame();invalidate()}.show()};e.y>h*.49f&&e.y<h*.63f->{AlertDialog.Builder(context).setTitle("Multiplayer LAN").setItems(arrayOf("Create Hotspot Host","Join Host by IP")){_,which->netAction(if(which==0)"host" else "join")}.show()};e.y>h*.63f&&e.y<h*.78f->screen=Screen.SKINS}}
             else if(screen==Screen.SKINS){if(e.y>h-95f)screen=Screen.MENU else {val i=((e.y-h*.28f)/75f).toInt();if(i in skins.indices)skin=i}}
             else if(e.x>w*.48f && e.x<w*.48f+140f && e.y>h-75f){jumpUntil=System.currentTimeMillis()+450L}
-            else if(showInventory && e.x>w*.25f && e.x<w*.75f){when{e.y>h*.35f&&e.y<h*.46f->{if(food>0){food--;hunger=(hunger+30).coerceAtMost(100);health=(health+5).coerceAtMost(100)}};e.y>=h*.46f&&e.y<h*.57f->{if(water>0){water--;thirst=(thirst+35).coerceAtMost(100)}}}}
+            else if(showInventory && e.x>w*.25f && e.x<w*.75f){when{e.y>h*.35f&&e.y<h*.46f->{if(food>0){food--;hunger=(hunger+30).coerceAtMost(100);health=(health+5).coerceAtMost(100)}};e.y>=h*.46f&&e.y<h*.57f->{if(water>0){water--;thirst=(thirst+35).coerceAtMost(100)}};e.y>=h*.57f&&e.y<h*.69f->{if(metal>=2){metal-=2;ammo+=8}else Toast.makeText(context,"Need 2 metal to craft ammo",Toast.LENGTH_SHORT).show()}}}
             else if(e.x>w-185f){when{
                 e.y>h-66f->{showInventory=!showInventory}
                 e.y>h-116f->{if(wood>=10&&stone>=5){wood-=10;stone-=5;walls++}else Toast.makeText(context,"برای دیوار ۱۰ چوب و ۵ سنگ لازم است",Toast.LENGTH_SHORT).show()}
                 e.y>h-166f->{when{workbench==0&&wood>=5&&stone>=3->{wood-=5;stone-=3;workbench=1};workbench==1&&wood>=10&&metal>=5->{wood-=10;metal-=5;workbench=2};workbench==2&&wood>=20&&metal>=10->{wood-=20;metal-=10;workbench=3};wood>=3->{wood-=3;campfires++};else->Toast.makeText(context,"منابع کافی نیست",Toast.LENGTH_SHORT).show()}}
                 e.y>h-216f->{if(ammo>0){ammo--;if(enemyHp>0)enemyHp--;if(enemyHp<=0){kills++;food++;enemyHp=3;enemyX=px+(-15..15).random();enemyZ=pz+(12..28).random()}}else Toast.makeText(context,"No ammo",Toast.LENGTH_SHORT).show()}
-                e.y>h-266f->{wood+=3;stone+=2;metal+=1;if(food<5)food++}
+                e.y>h-266f->{wood+=3;stone+=2;metal+=1;if(food<5)food++;if(water<5)water++}
             }}
             moveX=0f;moveY=0f;saveGame();invalidate();return true
         }
