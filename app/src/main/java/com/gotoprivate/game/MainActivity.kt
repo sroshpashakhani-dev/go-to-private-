@@ -67,7 +67,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
     private var health=100; private var hunger=100; private var thirst=100
     private var wood=0; private var stone=0; private var metal=0
     private var walls=0; private var campfires=0; private var workbench=0
-    private var food=2; private var water=2; private var ammo=12; private var kills=0
+    private var food=2; private var water=2; private var ammo=12; private var kills=0; private var weapon=0; private val weaponNames=listOf("BOW","PISTOL","RIFLE")
     private var enemyX=9f; private var enemyZ=18f; private var enemyHp=3
     private var dayPhase=0f; private var showInventory=false; private var lastEnemyHit=0L; private var jumpUntil=0L
     private var skin=0; private var biome=0; private val biomeNames=listOf("FOREST","DESERT","SNOW","CITY"); private var moveX=0f; private var moveY=0f
@@ -81,7 +81,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
     private val skins=listOf("Survivor","Forest Ranger","Shadow","Arctic")
     init {
         val prefs=context.getSharedPreferences("survival_save",0)
-        px=prefs.getFloat("px",0f);pz=prefs.getFloat("pz",0f);health=prefs.getInt("hp",100);hunger=prefs.getInt("hunger",100);thirst=prefs.getInt("thirst",100);wood=prefs.getInt("wood",0);stone=prefs.getInt("stone",0);metal=prefs.getInt("metal",0);walls=prefs.getInt("walls",0);campfires=prefs.getInt("fires",0);workbench=prefs.getInt("bench",0);skin=prefs.getInt("skin",0);biome=prefs.getInt("biome",0);food=prefs.getInt("food",2);water=prefs.getInt("water",2);ammo=prefs.getInt("ammo",12);kills=prefs.getInt("kills",0)
+        px=prefs.getFloat("px",0f);pz=prefs.getFloat("pz",0f);health=prefs.getInt("hp",100);hunger=prefs.getInt("hunger",100);thirst=prefs.getInt("thirst",100);wood=prefs.getInt("wood",0);stone=prefs.getInt("stone",0);metal=prefs.getInt("metal",0);walls=prefs.getInt("walls",0);campfires=prefs.getInt("fires",0);workbench=prefs.getInt("bench",0);skin=prefs.getInt("skin",0);biome=prefs.getInt("biome",0);food=prefs.getInt("food",2);water=prefs.getInt("water",2);ammo=prefs.getInt("ammo",12);kills=prefs.getInt("kills",0);weapon=prefs.getInt("weapon",0)
         for(i in 0 until 70) { val a=i*137.5f*PI.toFloat()/180f; val r=5f+(i%13)*2.1f; trees.add(cos(a)*r to sin(a)*r) }
         isFocusable=true
     }
@@ -96,7 +96,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
     }
     fun peerCount()=peers.size
     private fun recordRemote(line:String){val a=line.split(",");if(a.size>=4){val id=a[0];val x=a[1].toFloatOrNull();val z=a[2].toFloatOrNull();if(x!=null&&z!=null&&id!=playerId)remotePlayers[id]=x to z}}
-    private fun saveGame(){val e=context.getSharedPreferences("survival_save",0).edit();e.putFloat("px",px).putFloat("pz",pz).putInt("hp",health).putInt("hunger",hunger).putInt("thirst",thirst).putInt("wood",wood).putInt("stone",stone).putInt("metal",metal).putInt("walls",walls).putInt("fires",campfires).putInt("bench",workbench).putInt("skin",skin).putInt("biome",biome).putInt("food",food).putInt("water",water).putInt("ammo",ammo).putInt("kills",kills).apply()}
+    private fun saveGame(){val e=context.getSharedPreferences("survival_save",0).edit();e.putFloat("px",px).putFloat("pz",pz).putInt("hp",health).putInt("hunger",hunger).putInt("thirst",thirst).putInt("wood",wood).putInt("stone",stone).putInt("metal",metal).putInt("walls",walls).putInt("fires",campfires).putInt("bench",workbench).putInt("skin",skin).putInt("biome",biome).putInt("food",food).putInt("water",water).putInt("ammo",ammo).putInt("kills",kills).putInt("weapon",weapon).apply()}
     private fun text(c:Canvas,t:String,x:Float,y:Float,size:Float=22f,color:Int=Color.WHITE) { p.color=color;p.textSize=size;p.typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD);c.drawText(t,x,y,p) }
     private fun rect(c:Canvas,x:Float,y:Float,r:Float,b:Float,color:Int) { p.color=color;c.drawRoundRect(x,y,r,b,16f,16f,p) }
     private fun button(c:Canvas,label:String,x:Float,y:Float,w:Float,h:Float) { rect(c,x,y,x+w,y+h,0xDD263B36.toInt());text(c,label,x+20,y+h*.65f,22f) }
@@ -151,11 +151,11 @@ private class SurvivalGameView(context: android.content.Context, private val net
         rect(c,26f,76f,176f,84f,0xFF4B2424.toInt());rect(c,26f,76f,26f+150f*health/100f,84f,0xFF39C46A.toInt())
         text(c,"WOOD $wood  STONE $stone  METAL $metal",26f,96f,16f)
         text(c,"WALL $walls  FIRE $campfires  BENCH T$workbench",26f,120f,14f)
-        text(c,"FOOD $food  WATER $water  AMMO $ammo  KILLS $kills",26f,145f,14f)
+        text(c,"FOOD $food  WATER $water  AMMO $ammo  KILLS $kills",26f,145f,14f);text(c,"WEAPON ${weaponNames[weapon]}",26f,166f,14f)
         val period=if(dayPhase<1f) "DAY" else "NIGHT";text(c,period,w-105f,52f,14f)
         text(c,if(host)"HOST • ${peers.size}/3" else if(client!=null)"CONNECTED" else "SOLO",w-155f,32f,15f)
         p.color=0x88202A32.toInt();c.drawCircle(100f,h-92f,66f,p);p.color=Color.WHITE;c.drawCircle(100f+moveX*34f,h-92f+moveY*34f,20f,p)
-        button(c,"GATHER",w-170f,h-264f,150f,44f);button(c,"ATTACK",w-170f,h-214f,150f,44f);button(c,"CRAFT",w-170f,h-164f,150f,44f);button(c,"BUILD",w-170f,h-114f,150f,44f);button(c,"INVENTORY",w-170f,h-64f,150f,42f);button(c,"JUMP",w*.48f,h-64f,125f,42f)
+        button(c,"WEAPON",w-170f,h-314f,150f,44f);button(c,"GATHER",w-170f,h-264f,150f,44f);button(c,"ATTACK",w-170f,h-214f,150f,44f);button(c,"CRAFT",w-170f,h-164f,150f,44f);button(c,"BUILD",w-170f,h-114f,150f,44f);button(c,"INVENTORY",w-170f,h-64f,150f,42f);button(c,"JUMP",w*.48f,h-64f,125f,42f)
         val ex=enemyX-px;val ez=enemyZ-pz;val ef=ex*sin(yaw)+ez*cos(yaw);val es=ex*cos(yaw)-ez*sin(yaw)
         if(ef>2f&&ef<30f){val scale=1f/ef;val sx=w*.5f+es*h*.82f*scale;val sy=horizon+h*.72f*scale;p.color=Color.rgb(95,42,34);c.drawCircle(sx,sy-h*1.0f*scale,h*.12f*scale,p);c.drawRect(sx-h*.07f*scale,sy-h*.9f*scale,sx+h*.07f*scale,sy,p)}
         for((_,pos) in remotePlayers){val dx=pos.first-px;val dz=pos.second-pz;val rf=dx*sin(yaw)+dz*cos(yaw);val rs=dx*cos(yaw)-dz*sin(yaw);if(rf>1f&&rf<45f){val sc=1f/rf;val rx=w*.5f+rs*h*.82f*sc;val ry=horizon+h*.72f*sc;p.color=Color.CYAN;c.drawCircle(rx,ry-h*.72f*sc,h*.09f*sc,p);text(c,"ALLY",rx-18f,ry-h*.9f*sc,12f,Color.CYAN)}}
@@ -175,8 +175,8 @@ private class SurvivalGameView(context: android.content.Context, private val net
                 e.y>h-66f->{showInventory=!showInventory}
                 e.y>h-116f->{if(wood>=10&&stone>=5){wood-=10;stone-=5;walls++}else Toast.makeText(context,"برای دیوار ۱۰ چوب و ۵ سنگ لازم است",Toast.LENGTH_SHORT).show()}
                 e.y>h-166f->{when{workbench==0&&wood>=5&&stone>=3->{wood-=5;stone-=3;workbench=1};workbench==1&&wood>=10&&metal>=5->{wood-=10;metal-=5;workbench=2};workbench==2&&wood>=20&&metal>=10->{wood-=20;metal-=10;workbench=3};wood>=3->{wood-=3;campfires++};else->Toast.makeText(context,"منابع کافی نیست",Toast.LENGTH_SHORT).show()}}
-                e.y>h-216f->{if(ammo>0){ammo--;if(enemyHp>0)enemyHp--;if(enemyHp<=0){kills++;food++;enemyHp=3;enemyX=px+(-15..15).random();enemyZ=pz+(12..28).random()}}else Toast.makeText(context,"No ammo",Toast.LENGTH_SHORT).show()}
-                e.y>h-266f->{wood+=3;stone+=2;metal+=1;if(food<5)food++;if(water<5)water++}
+                e.y>h-216f->{if(ammo>0){ammo--;enemyHp-=when(weapon){0->1;1->2;else->3};if(enemyHp<=0){kills++;food++;enemyHp=3;enemyX=px+(-15..15).random();enemyZ=pz+(12..28).random()}}else Toast.makeText(context,"No ammo",Toast.LENGTH_SHORT).show()}
+                e.y>h-316f->{weapon=(weapon+1)%weaponNames.size};e.y>h-266f->{wood+=3;stone+=2;metal+=1;if(food<5)food++;if(water<5)water++}
             }}
             moveX=0f;moveY=0f;saveGame();invalidate();return true
         }
