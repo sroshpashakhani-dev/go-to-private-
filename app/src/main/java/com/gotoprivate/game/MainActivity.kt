@@ -70,7 +70,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
     private var food=2; private var water=2; private var ammo=12; private var kills=0
     private var enemyX=9f; private var enemyZ=18f; private var enemyHp=3
     private var dayPhase=0f; private var showInventory=false; private var lastEnemyHit=0L; private var jumpUntil=0L
-    private var skin=0; private var moveX=0f; private var moveY=0f
+    private var skin=0; private var biome=0; private val biomeNames=listOf("FOREST","DESERT","SNOW","CITY"); private var moveX=0f; private var moveY=0f
     private var lastTick=System.currentTimeMillis()
     private var host=false
     private val peers=java.util.Collections.synchronizedList(mutableListOf<Socket>())
@@ -81,7 +81,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
     private val skins=listOf("Survivor","Forest Ranger","Shadow","Arctic")
     init {
         val prefs=context.getSharedPreferences("survival_save",0)
-        px=prefs.getFloat("px",0f);pz=prefs.getFloat("pz",0f);health=prefs.getInt("hp",100);hunger=prefs.getInt("hunger",100);thirst=prefs.getInt("thirst",100);wood=prefs.getInt("wood",0);stone=prefs.getInt("stone",0);metal=prefs.getInt("metal",0);walls=prefs.getInt("walls",0);campfires=prefs.getInt("fires",0);workbench=prefs.getInt("bench",0);skin=prefs.getInt("skin",0);food=prefs.getInt("food",2);water=prefs.getInt("water",2);ammo=prefs.getInt("ammo",12);kills=prefs.getInt("kills",0)
+        px=prefs.getFloat("px",0f);pz=prefs.getFloat("pz",0f);health=prefs.getInt("hp",100);hunger=prefs.getInt("hunger",100);thirst=prefs.getInt("thirst",100);wood=prefs.getInt("wood",0);stone=prefs.getInt("stone",0);metal=prefs.getInt("metal",0);walls=prefs.getInt("walls",0);campfires=prefs.getInt("fires",0);workbench=prefs.getInt("bench",0);skin=prefs.getInt("skin",0);biome=prefs.getInt("biome",0);food=prefs.getInt("food",2);water=prefs.getInt("water",2);ammo=prefs.getInt("ammo",12);kills=prefs.getInt("kills",0)
         for(i in 0 until 70) { val a=i*137.5f*PI.toFloat()/180f; val r=5f+(i%13)*2.1f; trees.add(cos(a)*r to sin(a)*r) }
         isFocusable=true
     }
@@ -96,7 +96,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
     }
     fun peerCount()=peers.size
     private fun recordRemote(line:String){val a=line.split(",");if(a.size>=4){val id=a[0];val x=a[1].toFloatOrNull();val z=a[2].toFloatOrNull();if(x!=null&&z!=null&&id!=playerId)remotePlayers[id]=x to z}}
-    private fun saveGame(){val e=context.getSharedPreferences("survival_save",0).edit();e.putFloat("px",px).putFloat("pz",pz).putInt("hp",health).putInt("hunger",hunger).putInt("thirst",thirst).putInt("wood",wood).putInt("stone",stone).putInt("metal",metal).putInt("walls",walls).putInt("fires",campfires).putInt("bench",workbench).putInt("skin",skin).putInt("food",food).putInt("water",water).putInt("ammo",ammo).putInt("kills",kills).apply()}
+    private fun saveGame(){val e=context.getSharedPreferences("survival_save",0).edit();e.putFloat("px",px).putFloat("pz",pz).putInt("hp",health).putInt("hunger",hunger).putInt("thirst",thirst).putInt("wood",wood).putInt("stone",stone).putInt("metal",metal).putInt("walls",walls).putInt("fires",campfires).putInt("bench",workbench).putInt("skin",skin).putInt("biome",biome).putInt("food",food).putInt("water",water).putInt("ammo",ammo).putInt("kills",kills).apply()}
     private fun text(c:Canvas,t:String,x:Float,y:Float,size:Float=22f,color:Int=Color.WHITE) { p.color=color;p.textSize=size;p.typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD);c.drawText(t,x,y,p) }
     private fun rect(c:Canvas,x:Float,y:Float,r:Float,b:Float,color:Int) { p.color=color;c.drawRoundRect(x,y,r,b,16f,16f,p) }
     private fun button(c:Canvas,label:String,x:Float,y:Float,w:Float,h:Float) { rect(c,x,y,x+w,y+h,0xDD263B36.toInt());text(c,label,x+20,y+h*.65f,22f) }
@@ -125,19 +125,24 @@ private class SurvivalGameView(context: android.content.Context, private val net
         // first-person forest scene
         val jumpOffset=if(System.currentTimeMillis()<jumpUntil) -h*.07f else 0f;val horizon=h*.43f+jumpOffset;c.drawColor(Color.rgb(117,166,190))
         p.color=Color.rgb(190,205,185);c.drawCircle(w*.18f,h*.15f,h*.08f,p)
-        fill(c,Color.rgb(55,91,62),floatArrayOf(0f,horizon,w,horizon,w,h,0f,h))
-        fill(c,Color.rgb(87,103,63),floatArrayOf(w*.44f,horizon,w*.56f,horizon,w,h,0f,h))
+        val sky=when(biome){1->Color.rgb(224,174,111);2->Color.rgb(154,191,214);3->Color.rgb(92,104,115);else->Color.rgb(117,166,190)}
+        val ground=when(biome){1->Color.rgb(166,125,70);2->Color.rgb(210,222,231);3->Color.rgb(68,73,76);else->Color.rgb(55,91,62)}
+        val path=when(biome){1->Color.rgb(194,150,91);2->Color.rgb(235,239,243);3->Color.rgb(91,94,96);else->Color.rgb(87,103,63)}
+        c.drawColor(sky)
+        fill(c,ground,floatArrayOf(0f,horizon,w,horizon,w,h,0f,h))
+        fill(c,path,floatArrayOf(w*.44f,horizon,w*.56f,horizon,w,h,0f,h))
         p.color=0x3323E0A0;p.strokeWidth=2f
         for(i in 1..9){val y=horizon+(h-horizon)*i/10f;c.drawLine(w*.5f-(y-horizon)*.55f,y,w*.5f+(y-horizon)*.55f,y,p)}
-        for(i in 0..22){val x=i*w/22f;p.color=if(i%2==0)Color.rgb(35,76,45) else Color.rgb(43,88,49);c.drawCircle(x,horizon+(i%3)*5f,18f+(i%4)*5f,p)}
-        val visible=trees.mapNotNull{(tx,tz)->val dx=tx-px;val dz=tz-pz;val f=dx*sin(yaw)+dz*cos(yaw);val s=dx*cos(yaw)-dz*sin(yaw);if(f<2f||f>42f)null else Triple(s,f,0)}.sortedByDescending{it.second}
+        if(biome==3){for(i in 0..12){val x=i*w/12f;val bh=h*.12f+(i%4)*h*.06f;p.color=Color.rgb(48,53,57);c.drawRect(x,horizon-bh,x+w*.045f,horizon,p);p.color=Color.rgb(220,178,91);for(k in 0..2)c.drawRect(x+8f,horizon-bh+12f+k*15f,x+15f,horizon-bh+19f+k*15f,p)}}
+        else for(i in 0..22){val x=i*w/22f;p.color=if(biome==2)Color.rgb(180,200,213) else if(i%2==0)Color.rgb(35,76,45) else Color.rgb(43,88,49);c.drawCircle(x,horizon+(i%3)*5f,18f+(i%4)*5f,p)}
+        val visible=if(biome==3) emptyList() else trees.mapNotNull{(tx,tz)->val dx=tx-px;val dz=tz-pz;val f=dx*sin(yaw)+dz*cos(yaw);val s=dx*cos(yaw)-dz*sin(yaw);if(f<2f||f>42f)null else Triple(s,f,0)}.sortedByDescending{it.second}
         for((side,depth,_) in visible){val sc=1f/depth;val sx=w*.5f+side*h*.82f*sc;val by=horizon+h*.72f*sc;val th=h*1.8f*sc;val cr=h*2.4f*sc;if(sx !in -80f..(w+80f))continue;p.color=Color.rgb(79,52,31);c.drawRect(sx-th*.09f,by-th*.48f,sx+th*.09f,by,p);p.color=Color.rgb(22,75,35);c.drawCircle(sx,by-th*.55f,cr*.38f,p);p.color=Color.rgb(31,91,42);c.drawCircle(sx-cr*.16f,by-th*.68f,cr*.27f,p)}
         fill(c,if(skin==3)Color.rgb(205,216,225) else Color.rgb(165,119,86),floatArrayOf(w*.73f,h,w*.78f,h*.82f,w*.84f,h*.79f,w*.88f,h))
         fill(c,Color.rgb(91,65,43),floatArrayOf(w*.80f,h*.88f,w*.83f,h*.62f,w*.86f,h*.61f,w*.85f,h*.9f))
         if(dayPhase>1f){p.color=0x66020A20.toInt();c.drawRect(0f,0f,w,h,p)}
         p.color=Color.WHITE;p.strokeWidth=2.5f;c.drawLine(w*.5f-12,h*.5f,w*.5f+12,h*.5f,p);c.drawLine(w*.5f,h*.5f-12,w*.5f,h*.5f+12,p)
         rect(c,12f,12f,405f,118f,0xCC101820.toInt())
-        text(c,"GO TO PRIVATE  •  ${skins[skin]}",26f,42f,20f)
+        text(c,"GO TO PRIVATE  •  ${skins[skin]}  •  ${biomeNames[biome]}",26f,42f,18f)
         text(c,"HP $health   FOOD $hunger   WATER $thirst",26f,70f,16f)
         text(c,"WOOD $wood  STONE $stone  METAL $metal",26f,96f,16f)
         text(c,"WALL $walls  FIRE $campfires  BENCH $workbench",26f,120f,14f)
@@ -155,7 +160,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
     override fun onTouchEvent(e:MotionEvent):Boolean {
         val w=width.toFloat();val h=height.toFloat()
         if(e.actionMasked==MotionEvent.ACTION_UP){
-            if(screen==Screen.MENU){when{e.y>h*.36f&&e.y<h*.49f->screen=Screen.GAME;e.y>h*.49f&&e.y<h*.63f->{AlertDialog.Builder(context).setTitle("Multiplayer LAN").setItems(arrayOf("Create Hotspot Host","Join Host by IP")){_,which->netAction(if(which==0)"host" else "join")}.show()};e.y>h*.63f&&e.y<h*.78f->screen=Screen.SKINS}}
+            if(screen==Screen.MENU){when{e.y>h*.36f&&e.y<h*.49f->{AlertDialog.Builder(context).setTitle("Choose your world").setItems(arrayOf("Forest","Desert","Snow Mountains","Abandoned City")){_,which->biome=which;screen=Screen.GAME;saveGame();invalidate()}.show()};e.y>h*.49f&&e.y<h*.63f->{AlertDialog.Builder(context).setTitle("Multiplayer LAN").setItems(arrayOf("Create Hotspot Host","Join Host by IP")){_,which->netAction(if(which==0)"host" else "join")}.show()};e.y>h*.63f&&e.y<h*.78f->screen=Screen.SKINS}}
             else if(screen==Screen.SKINS){if(e.y>h-95f)screen=Screen.MENU else {val i=((e.y-h*.28f)/75f).toInt();if(i in skins.indices)skin=i}}
             else if(e.x>w*.48f && e.x<w*.48f+140f && e.y>h-75f){jumpUntil=System.currentTimeMillis()+450L}
             else if(showInventory && e.x>w*.25f && e.x<w*.75f){when{e.y>h*.35f&&e.y<h*.46f->{if(food>0){food--;hunger=(hunger+30).coerceAtMost(100);health=(health+5).coerceAtMost(100)}};e.y>=h*.46f&&e.y<h*.57f->{if(water>0){water--;thirst=(thirst+35).coerceAtMost(100)}}}}
