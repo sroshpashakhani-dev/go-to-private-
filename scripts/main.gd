@@ -4,7 +4,14 @@ const PlayerScript = preload("res://scripts/player.gd")
 var player: CharacterBody3D
 var player_visual: MeshInstance3D
 var skin_index := 0
-const SKIN_COLORS := [Color(0.82,0.68,0.52), Color(0.18,0.48,0.82), Color(0.18,0.68,0.38), Color(0.68,0.28,0.72), Color(0.88,0.42,0.16)]
+var cosmetic_type := 0
+var theme_index := 0
+var weapon_visual: MeshInstance3D
+var vehicle: Node3D
+var in_vehicle := false
+var wall_color := Color(0.42, 0.29, 0.17)
+const COSMETIC_COUNT := 5000
+const THEME_NAMES := ["ICE", "NATURE", "FIRE"]
 var inventory := {"Wood": 0, "Stone": 0, "Fiber": 0}
 var status_label: Label
 var inventory_label: Label
@@ -13,6 +20,7 @@ var message_timer := 0.0
 
 func _ready() -> void:
     _make_world()
+    _make_vehicle()
     _make_player()
     _make_hud()
     _load_game()
@@ -22,6 +30,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
     status_label.text = "HP %d     FOOD %d     WATER %d" % [int(player.health), int(player.hunger), int(player.thirst)]
     inventory_label.text = "WOOD %d   STONE %d   FIBER %d" % [inventory.Wood, inventory.Stone, inventory.Fiber]
+    if in_vehicle and is_instance_valid(vehicle):
+        vehicle.global_position = player.global_position - player.global_transform.basis.z * 1.25
+        vehicle.rotation.y = player.rotation.y
     if message_timer > 0.0:
         message_timer -= delta
         if message_timer <= 0.0:
@@ -135,6 +146,12 @@ func _make_player() -> void:
     camera.name = "Camera3D"
     camera.current = true
     head.add_child(camera)
+    weapon_visual = MeshInstance3D.new()
+    var weapon_mesh := BoxMesh.new()
+    weapon_mesh.size = Vector3(0.14, 0.13, 0.62)
+    weapon_visual.mesh = weapon_mesh
+    weapon_visual.position = Vector3(0.30, -0.22, -0.48)
+    camera.add_child(weapon_visual)
     var ray := RayCast3D.new()
     ray.name = "InteractRay"
     ray.target_position = Vector3(0,0,-3.2)
@@ -198,6 +215,36 @@ func _make_hud() -> void:
     skin.size = Vector2(100,60)
     layer.add_child(skin)
     skin.pressed.connect(_cycle_skin)
+    var type_button := Button.new()
+    type_button.text = "TYPE"
+    type_button.anchor_left = 1
+    type_button.anchor_right = 1
+    type_button.anchor_top = 1
+    type_button.anchor_bottom = 1
+    type_button.position = Vector2(-360,-230)
+    type_button.size = Vector2(100,60)
+    layer.add_child(type_button)
+    type_button.pressed.connect(_cycle_cosmetic_type)
+    var theme_button := Button.new()
+    theme_button.text = "SET"
+    theme_button.anchor_left = 1
+    theme_button.anchor_right = 1
+    theme_button.anchor_top = 1
+    theme_button.anchor_bottom = 1
+    theme_button.position = Vector2(-360,-155)
+    theme_button.size = Vector2(100,60)
+    layer.add_child(theme_button)
+    theme_button.pressed.connect(_cycle_theme)
+    var car_button := Button.new()
+    car_button.text = "CAR"
+    car_button.anchor_left = 1
+    car_button.anchor_right = 1
+    car_button.anchor_top = 1
+    car_button.anchor_bottom = 1
+    car_button.position = Vector2(-475,-230)
+    car_button.size = Vector2(100,60)
+    layer.add_child(car_button)
+    car_button.pressed.connect(_toggle_vehicle)
     var save := Button.new()
     save.text = "SAVE"
     save.anchor_left = 1
@@ -238,7 +285,7 @@ func _build() -> void:
     inventory.Stone -= 2
     var pos := player.global_position - player.global_transform.basis.z * 3.5
     pos.y = 1.0
-    _box("ShelterFoundation",pos,Vector3(3.8,0.35,3.8),Color(0.42,0.29,0.17),true)
+    _box("ShelterFoundation",pos,Vector3(3.8,0.35,3.8),wall_color,true)
     _message("Foundation built")
 
 func _message(value: String) -> void:
@@ -249,15 +296,82 @@ func _cycle_skin() -> void:
     skin_index = (skin_index + 1) % SKIN_COLORS.size()
     _apply_skin()
     _save_game()
-    _message("Free skin %d selected" % (skin_index + 1))
+    _message("FREE COSMETIC %d / %d" % [skin_index + 1, COSMETIC_COUNT])
 
 func _apply_skin() -> void:
     if not is_instance_valid(player_visual):
         return
+    var hue := fposmod(float(skin_index) / float(COSMETIC_COUNT) + float(theme_index) * 0.333, 1.0)
+    var color := Color.from_hsv(hue, 0.78, 0.95)
     var material := StandardMaterial3D.new()
-    material.albedo_color = SKIN_COLORS[skin_index]
+    material.albedo_color = color
     material.roughness = 0.82
-    player_visual.set_surface_override_material(0, material)
+    if cosmetic_type == 0:
+        player_visual.set_surface_override_material(0, material)
+    elif cosmetic_type == 1 and is_instance_valid(weapon_visual):
+        weapon_visual.material_override = material
+    elif cosmetic_type == 2:
+        wall_color = color
+
+func _cycle_cosmetic_type() -> void:
+    cosmetic_type = (cosmetic_type + 1) % 3
+    _apply_skin()
+    var labels := ["CLOTHING", "WEAPON", "WALL"]
+    _message("%s cosmetics • 5000 free variants" % labels[cosmetic_type])
+
+func _cycle_theme() -> void:
+    theme_index = (theme_index + 1) % THEME_NAMES.size()
+    _apply_skin()
+    _message("%s set selected" % THEME_NAMES[theme_index])
+
+func _make_vehicle() -> void:
+    vehicle = Node3D.new()
+    vehicle.name = "SurvivalCar"
+    vehicle.position = Vector3(6, 1.0, 7)
+    add_child(vehicle)
+    var body := MeshInstance3D.new()
+    var body_mesh := BoxMesh.new()
+    body_mesh.size = Vector3(2.0, 0.65, 3.5)
+    body.mesh = body_mesh
+    var paint := StandardMaterial3D.new()
+    paint.albedo_color = Color(0.16, 0.22, 0.28)
+    paint.metallic = 0.55
+    body.material_override = paint
+    body.position.y = 0.65
+    vehicle.add_child(body)
+    var cabin := MeshInstance3D.new()
+    var cabin_mesh := BoxMesh.new()
+    cabin_mesh.size = Vector3(1.65, 0.8, 1.65)
+    cabin.mesh = cabin_mesh
+    cabin.position = Vector3(0, 1.32, -0.25)
+    cabin.material_override = paint
+    vehicle.add_child(cabin)
+    for x in [-0.98, 0.98]:
+        for z in [-1.12, 1.12]:
+            var wheel := MeshInstance3D.new()
+            var wheel_mesh := CylinderMesh.new()
+            wheel_mesh.top_radius = 0.42
+            wheel_mesh.bottom_radius = 0.42
+            wheel_mesh.height = 0.24
+            wheel.mesh = wheel_mesh
+            wheel.rotation.z = PI / 2.0
+            wheel.position = Vector3(x, 0.38, z)
+            var rubber := StandardMaterial3D.new()
+            rubber.albedo_color = Color(0.035, 0.035, 0.04)
+            wheel.material_override = rubber
+            vehicle.add_child(wheel)
+
+func _toggle_vehicle() -> void:
+    in_vehicle = not in_vehicle
+    if in_vehicle:
+        vehicle.global_position = player.global_position - player.global_transform.basis.z * 1.25
+        player.walk_speed = 13.0
+        player.run_speed = 18.0
+        _message("Vehicle mode ON • use movement controls")
+    else:
+        player.walk_speed = 5.0
+        player.run_speed = 7.5
+        _message("Vehicle mode OFF")
 
 func _save_game() -> void:
     var data := ConfigFile.new()
