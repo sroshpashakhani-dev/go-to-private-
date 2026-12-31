@@ -166,7 +166,7 @@ private class SurvivalGameView(context: android.content.Context, private val net
     override fun onTouchEvent(e:MotionEvent):Boolean {
         val w=width.toFloat();val h=height.toFloat()
         if(e.actionMasked==MotionEvent.ACTION_UP){
-            if(screen==Screen.MENU){when{e.y>h*.36f&&e.y<h*.49f->{AlertDialog.Builder(context).setTitle("Choose your world").setItems(arrayOf("Forest","Desert","Snow Mountains","Abandoned City")){_,which->biome=which;screen=Screen.GAME;saveGame();invalidate()}.show()};e.y>h*.49f&&e.y<h*.63f->{AlertDialog.Builder(context).setTitle("Multiplayer LAN").setItems(arrayOf("Create Hotspot Host","Join Host by IP")){_,which->netAction(if(which==0)"host" else "join")}.show()};e.y>h*.63f&&e.y<h*.78f->screen=Screen.SKINS}}
+            if(screen==Screen.MENU){when{e.y>h*.36f&&e.y<h*.49f->{AlertDialog.Builder(context).setTitle("Choose your world").setItems(arrayOf("Forest","Desert","Snow Mountains","Abandoned City")){_,which->biome=which;screen=Screen.GAME;saveGame();invalidate()}.show()};e.y>h*.49f&&e.y<h*.63f->{AlertDialog.Builder(context).setTitle("Multiplayer LAN").setItems(arrayOf("Create Hotspot Host","Join Host by IP")){_,which->screen=Screen.GAME;invalidate();netAction(if(which==0)"host" else "join")}.show()};e.y>h*.63f&&e.y<h*.78f->screen=Screen.SKINS}}
             else if(screen==Screen.SKINS){if(e.y>h-95f)screen=Screen.MENU else {val i=((e.y-h*.28f)/75f).toInt();if(i in skins.indices)skin=i}}
             else if(e.x>w*.48f && e.x<w*.48f+140f && e.y>h-75f){jumpUntil=System.currentTimeMillis()+450L}
             else if(screen==Screen.GAME && health<=0){health=100;hunger=75;thirst=75;px=0f;pz=0f;enemyX=9f;enemyZ=18f;enemyHp=3}
